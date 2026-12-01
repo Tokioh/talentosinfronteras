@@ -101,9 +101,20 @@ function createPlatform(options={}){
     if(sessions.size>10000)fail(503,'Demasiadas sesiones');const value=crypto.randomBytes(32).toString('hex');sessions.set(crypto.createHash('sha256').update(value).digest('hex'),{userId:account.id,expires:Date.now()+28800000});cookie(value);send(200,publicUser(account));return;
    }
    if(p==='/api/logout'&&req.method==='POST'){sessions.delete(key);cookie('');send(200,{ok:true});return}
-   if(p==='/api/me'&&req.method==='GET'){send(200,user?{...publicUser(user),profile:user.profile}:null);return}
+   if(p==='/api/me'&&req.method==='GET'){send(200,user?{...publicUser(user),profile:user.profile,preferences:user.preferences||{}}:null);return}
    if(p==='/api/jobs'&&req.method==='GET'){const available=store.all('job').filter(j=>j.active||j.ownerId===user?.id);send(200,user?available:available.map(({ownerId,...job})=>job));return}
    auth();
+   if(p==='/api/preferences'&&req.method==='PUT'){
+    const allowedBooleans=['contrast','large','spaced','underlined','simple-font','left-aligned','short-lines','strong-focus','reduce-motion','hide-decorations','reading-guide','large-targets','easy-read'];
+    const allowedThemes=['default','contrast','dark-contrast','warm-theme','colorblind-safe'];
+    const allowedScales=['100','125','150'];
+    const preferences={};
+    for(const k of allowedBooleans){if(body[k]!==undefined){if(typeof body[k]!=='boolean')fail(400,'Preferencias inválidas');if(body[k])preferences[k]=true}}
+    if(body.theme!==undefined){if(!allowedThemes.includes(body.theme))fail(400,'Tema inválido');if(body.theme!=='default')preferences.theme=body.theme}
+    if(body.textScale!==undefined){if(!allowedScales.includes(String(body.textScale)))fail(400,'Tamaño de texto inválido');if(String(body.textScale)!=='100')preferences.textScale=String(body.textScale)}
+    if(body.lang!==undefined){if(!['es','en'].includes(body.lang))fail(400,'Idioma inválido');preferences.lang=body.lang}
+    store.update(user.id,{preferences});send(200,{ok:true,preferences});return;
+   }
    if(p==='/api/profile'&&req.method==='PUT'){
     const profile={};for(const field of ['headline','skills','interests','bio','portfolio','adjustments']){if(body[field]!==undefined){if(typeof body[field]!=='string'||body[field].length>15000)fail(400,'Perfil inválido');profile[field]=body[field].trim()}}
     if(profile.portfolio&&!/^https?:\/\//i.test(profile.portfolio))fail(400,'Portafolio debe usar HTTP/HTTPS');store.update(user.id,{profile});send(200,{ok:true});return;
