@@ -69,10 +69,8 @@ function applyStaticI18n(){
  setAttr('#close-access','aria-label',tr('Cerrar preferencias de accesibilidad','Close accessibility preferences'));
  set('#access-presets-heading',tr('Perfiles rápidos por necesidad','Quick profiles by need'));
  set('.access-footer>p',tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'));
- const aacBtn=document.querySelector('#open-aac-tool');
- if(aacBtn)aacBtn.innerHTML='<span aria-hidden="true">💬</span> '+tr('Comunicador Texto a Voz','Text-to-Speech Communicator');
- const helpBtn=document.querySelector('#open-a11y-help');
- if(helpBtn)helpBtn.innerHTML='<span aria-hidden="true">⌨</span> '+tr('Guía de teclado y glosario','Keyboard guide & glossary');
+ set('#open-aac-tool',tr('Comunicador Texto a Voz','Text-to-Speech Communicator'));
+ set('#open-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
  set('#reset-preferences',tr('Restablecer preferencias','Reset preferences'));
  set('footer>span',tr('Los registros se guardan en el servidor. Tú decides qué ajustes compartir. Los mensajes se entregan dentro del portal.','Records are saved on the server. You decide which accommodations to share. Messages are delivered inside the portal.'));
  set('#footer-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
@@ -89,8 +87,7 @@ function applyStaticI18n(){
  set('#aac-dialog .help',tr('Escribe una frase o elige una respuesta frecuente para leerla en voz alta, copiarla o insertarla en tu mensaje.','Type a phrase or pick a saved phrase to speak aloud, copy, or insert into your message.'));
  set('#aac-dialog label.field>span',tr('Tu mensaje para hablar o copiar','Your message to speak or copy'));
  setAttr('#aac-input','placeholder',tr('Escribe lo que deseas comunicar...','Type what you want to communicate...'));
- const aacSpeak=document.querySelector('#aac-speak');
- if(aacSpeak)aacSpeak.innerHTML='<span aria-hidden="true">🔊</span> '+tr('Hablar en voz alta','Speak aloud');
+ set('#aac-speak',tr('Hablar en voz alta','Speak aloud'));
  set('#aac-stop',tr('Detener voz','Stop speech'));
  set('#aac-insert',tr('Insertar en mi mensaje','Insert into message'));
  set('#aac-copy',tr('Copiar','Copy'));

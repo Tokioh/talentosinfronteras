@@ -194,7 +194,7 @@ const DictationTool={
    btn.type='button';btn.className='secondary dictate-btn';btn.setAttribute('aria-pressed','false');
    const fieldName=input.closest('label')?.childNodes[0]?.textContent?.trim().replace(/\s*\*$/,'')||tr('este campo','this field');
    btn.setAttribute('aria-label',tr('Dictar por voz en ','Voice dictate into ')+fieldName);
-   btn.innerHTML=`<span aria-hidden="true">🎙</span> <span class="dictate-label">${esc(tr('Dictar','Dictate'))}</span>`;
+   btn.innerHTML=`<span class="dictate-label">${esc(tr('Dictar','Dictate'))}</span>`;
    btn.addEventListener('mousedown',e=>e.preventDefault());
    btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();this.toggle(input,btn)});
    input.after(btn);
@@ -228,7 +228,7 @@ function saveAacPhrases(list){try{localStorage.setItem('tsb-aac-phrases:'+curren
 function renderAacPhrases(){
  const box=$('#aac-phrases');if(!box)return;
  const list=loadAacPhrases();
- box.innerHTML=list.map((p,i)=>`<div class="aac-phrase-row"><button type="button" class="secondary aac-use" data-aac-use="${i}">${esc(p)}</button><button type="button" class="secondary aac-speak-item" data-aac-speak="${i}" aria-label="${esc(tr('Leer en voz alta: ','Speak aloud: ')+p)}"><span aria-hidden="true">🔊</span></button>${list.length>1?`<button type="button" class="secondary aac-remove-item" data-aac-remove="${i}" aria-label="${esc(tr('Quitar frase: ','Remove phrase: ')+p)}"><span aria-hidden="true">✕</span></button>`:''}</div>`).join('');
+ box.innerHTML=list.map((p,i)=>`<div class="aac-phrase-row"><button type="button" class="secondary aac-use" data-aac-use="${i}">${esc(p)}</button><button type="button" class="secondary aac-speak-item" data-aac-speak="${i}" aria-label="${esc(tr('Leer en voz alta: ','Speak aloud: ')+p)}">${esc(tr('Leer','Speak'))}</button>${list.length>1?`<button type="button" class="secondary aac-remove-item" data-aac-remove="${i}" aria-label="${esc(tr('Quitar frase: ','Remove phrase: ')+p)}"><span aria-hidden="true">✕</span></button>`:''}</div>`).join('');
  box.querySelectorAll('[data-aac-use]').forEach(b=>b.onclick=()=>{const t=$('#aac-input');if(t){t.value=list[Number(b.dataset.aacUse)];t.focus()}});
  box.querySelectorAll('[data-aac-speak]').forEach(b=>b.onclick=()=>SpeechTool.speak(list[Number(b.dataset.aacSpeak)]));
  box.querySelectorAll('[data-aac-remove]').forEach(b=>b.onclick=()=>{
