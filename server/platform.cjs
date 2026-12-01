@@ -36,7 +36,7 @@ function createPlatform(options={}){
  const demoAccounts=[];
  const secure=options.secure??process.env.COOKIE_SECURE==='true';
  const origin=options.origin||process.env.PUBLIC_ORIGIN;
- const assets={'/':'platform.html','/i18n.js':'i18n.js','/platform.js':'platform.js','/navigation.js':'navigation.js','/platform.css':'platform.css','/demo/':'index.html','/app.js':'app.js','/local-tools.js':'local-tools.js','/styles.css':'styles.css','/accessibility.css':'accessibility.css'};
+ const assets={'/':'platform.html','/i18n.js':'i18n.js','/platform.js':'platform.js','/navigation.js':'navigation.js','/assistive.js':'assistive.js','/platform.css':'platform.css','/demo/':'index.html','/app.js':'app.js','/local-tools.js':'local-tools.js','/styles.css':'styles.css','/accessibility.css':'accessibility.css'};
  const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
  const text=(value,max=4000)=>{if(typeof value!=='string'||!value.trim()||value.length>max)fail(400,'Campos incompletos o demasiado largos');return value.trim()};
  const add= (kind,data)=>store.add(record(kind,data));
