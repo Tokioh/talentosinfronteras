@@ -67,7 +67,7 @@ function applyStaticI18n(){
  set('#access-title',tr('Preferencias de accesibilidad','Accessibility preferences'));
  set('#access-description',tr('Elige un perfil rápido o personaliza cada ajuste. Los cambios se guardan en este navegador y, si inicias sesión, en tu cuenta.','Pick a quick preset or customize each setting. Changes are saved in this browser and, when signed in, to your account.'));
  setAttr('#close-access','aria-label',tr('Cerrar preferencias de accesibilidad','Close accessibility preferences'));
- setAttr('#access-presets','aria-label',tr('Perfiles rápidos de accesibilidad','Quick accessibility presets'));
+ set('#access-presets-heading',tr('Perfiles rápidos por necesidad','Quick profiles by need'));
  set('.access-footer>p',tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'));
  const aacBtn=document.querySelector('#open-aac-tool');
  if(aacBtn)aacBtn.innerHTML='<span aria-hidden="true">💬</span> '+tr('Comunicador Texto a Voz','Text-to-Speech Communicator');

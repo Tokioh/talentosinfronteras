@@ -371,10 +371,14 @@ view=VALID_VIEWS.has(location.hash.slice(1))?location.hash.slice(1):'home';
 // Accessibility Presets, Themes, Text Scale, Read Aloud & 11 Unique Granular Preferences (no duplicates)
 function getAccessPresets(){
  return {
-  'low-vision':{label:tr('Baja visión','Low vision'),desc:tr('Texto 125 %, alto contraste, enlaces subrayados y foco reforzado.','125% text, light high contrast, underlined links, and strong focus.'),prefs:{theme:'contrast',contrast:true,textScale:'125',large:true,underlined:true,'strong-focus':true}},
-  'photophobia':{label:tr('Fotofobia / Oscuro','Photophobia / Dark'),desc:tr('Modo oscuro de alto contraste, sin animaciones ni adornos.','Dark high-contrast mode without animations or decorations.'),prefs:{theme:'dark-contrast','reduce-motion':true,'hide-decorations':true}},
-  'easy-read':{label:tr('Lectura fácil / Enfoque','Easy read / Focus'),desc:tr('Tipografía sencilla, más espaciado, líneas cortas, guía de lectura y sin distracciones.','Simple font, extra spacing, short lines, reading guide, and no distractions.'),prefs:{'simple-font':true,spaced:true,'short-lines':true,'left-aligned':true,'hide-decorations':true,'reduce-motion':true,'easy-read':true,'reading-guide':true}},
-  'motor':{label:tr('Teclado y motricidad','Keyboard & motor'),desc:tr('Objetivos extra grandes (54 px), foco reforzado y sin movimiento.','Extra-large targets (54 px), strong focus, and reduced motion.'),prefs:{'strong-focus':true,'large-targets':true,'reduce-motion':true}}
+  'low-vision':{icon:'👁',label:tr('Baja visión','Low vision'),desc:tr('Texto 125 %, alto contraste claro, enlaces subrayados y foco reforzado.','125% text, light high contrast, underlined links, and strong focus.'),prefs:{theme:'contrast',contrast:true,textScale:'125',large:true,underlined:true,'strong-focus':true}},
+  'colorblind':{icon:'🎨',label:tr('Daltonismo','Colorblindness'),desc:tr('Paleta segura (azul/ámbar), enlaces subrayados y foco reforzado sin depender del color.','Colorblind-safe palette (blue/amber), underlined links, and strong focus without color-only cues.'),prefs:{theme:'colorblind-safe',underlined:true,'strong-focus':true}},
+  'deaf':{icon:'🧏',label:tr('Personas sordas / Hipoacusia','Deaf / Hard of hearing'),desc:tr('Lectura clara, alertas visuales reforzadas, enlaces subrayados y sin depender del audio.','Clear text, boosted visual alerts, underlined links, and no audio reliance.'),prefs:{'simple-font':true,spaced:true,'left-aligned':true,underlined:true,'strong-focus':true}},
+  'photophobia':{icon:'🌙',label:tr('Fotofobia / Oscuro','Photophobia / Dark'),desc:tr('Alto contraste oscuro, sin animaciones ni adornos para evitar deslumbramiento.','Dark high-contrast mode without animations or decorations to prevent glare.'),prefs:{theme:'dark-contrast','reduce-motion':true,'hide-decorations':true}},
+  'dyslexia':{icon:'📖',label:tr('Dislexia / Lectura cómoda','Dyslexia / Reading ease'),desc:tr('Fondo cálido sepia, tipografía sencilla, más espaciado, líneas cortas y guía de lectura.','Warm sepia background, simple font, extra spacing, short lines, and reading guide.'),prefs:{theme:'warm-theme','simple-font':true,spaced:true,'left-aligned':true,'short-lines':true,'reading-guide':true}},
+  'easy-read':{icon:'🎯',label:tr('TDAH / Sin distracciones','ADHD / Focus mode'),desc:tr('Modo lectura fácil, oculta adornos, líneas cortas, guía horizontal y sin animaciones.','Easy-read layout, hides decorations, short lines, reading guide, and no animations.'),prefs:{'simple-font':true,spaced:true,'short-lines':true,'left-aligned':true,'hide-decorations':true,'reduce-motion':true,'easy-read':true,'reading-guide':true}},
+  'motor':{icon:'⌨',label:tr('Motricidad y teclado','Motor & keyboard'),desc:tr('Objetivos extra grandes (54 px), foco reforzado y sin movimiento.','Extra-large targets (54 px), strong focus outline, and reduced motion.'),prefs:{'strong-focus':true,'large-targets':true,'reduce-motion':true}},
+  'senior':{icon:'🔎',label:tr('Visión cansada / Texto 150 %','Presbyopia / 150% text'),desc:tr('Texto muy grande (150 %), botones amplios (54 px), más espaciado y enlaces subrayados.','Extra-large text (150%), large buttons (54 px), extra spacing, and underlined links.'),prefs:{textScale:'150',large:true,'large-targets':true,spaced:true,underlined:true,'simple-font':true,'strong-focus':true}}
  };
 }
 function getPreferenceGroups(){
@@ -401,38 +405,46 @@ function getPreferenceGroups(){
 let visual={};try{visual=JSON.parse(localStorage.getItem('tsb-platform-visual')||'{}')||{}}catch{}
 if(typeof visual!=='object'||Array.isArray(visual))visual={};
 if(!localStorage.getItem('tsb-platform-lang')&&(visual.lang==='en'||visual.lang==='es'))currentLang=visual.lang;
-let activePresetId='';
+let activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
 function renderAccessibilityWidget(){
  const presets=getAccessPresets();
- $('#access-presets').innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" data-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span>${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
+ $('#access-presets').innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" data-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span class="preset-title"><span class="preset-icon" aria-hidden="true">${p.icon}</span><span>${esc(p.label)}</span></span><small>${esc(p.desc)}</small></button>`).join('');
  $('#access-quick-controls').innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="pref-theme"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro (fotofobia)','Dark high contrast (photophobia)'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta segura para daltonismo','Colorblind-safe palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="pref-scale"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="read-page-btn"><span aria-hidden="true">🔊</span> ${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="stop-page-speech">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="speech-rate">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="speech-rate" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
  $('#preference-options').innerHTML=getPreferenceGroups().map(([legend,items])=>`<fieldset class="access-group"><legend>${esc(legend)}</legend><div class="access-options">${items.map(([key,label,desc])=>`<label class="access-option"><input type="checkbox" data-preference="${key}"><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('');
  $('#read-page-btn').onclick=()=>SpeechTool.speak($('#content')?.innerText||'');
  $('#stop-page-speech').onclick=()=>{SpeechTool.stop();say(tr('Lectura en voz alta detenida.','Read aloud stopped.'))};
  $('#speech-rate').onchange=e=>{SpeechTool.rate=Number(e.target.value)||1;say(tr(`Velocidad de lectura ajustada a ${SpeechTool.rate}x.`,`Reading speed set to ${SpeechTool.rate}x.`))};
  document.querySelectorAll('[data-preset]').forEach(btn=>btn.onclick=()=>{
-  const preset=getAccessPresets()[btn.dataset.preset];if(!preset)return;
-  activePresetId=btn.dataset.preset;
-  visual={...preset.prefs,lang:currentLang};
+  const id=btn.dataset.preset,preset=getAccessPresets()[id];if(!preset)return;
+  if(activePresetId===id){
+   activePresetId='';
+   visual={lang:currentLang};
+   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
+   savePreferences(tr(`Perfil «${preset.label}» desactivado.`,`Profile "${preset.label}" disabled.`));
+   return;
+  }
+  activePresetId=id;
+  if(id==='deaf')SpeechTool.stop();
+  visual={...preset.prefs,preset:id,lang:currentLang};
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
   savePreferences(tr(`Perfil rápido «${preset.label}» aplicado.`,`Quick preset "${preset.label}" applied.`));
  });
  $('#pref-theme').onchange=e=>{
-  const val=e.target.value;activePresetId='';
+  const val=e.target.value;activePresetId='';delete visual.preset;
   visual.theme=val;visual.contrast=val==='contrast';
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
   savePreferences(`${tr('Tema visual','Visual theme')}: ${e.target.selectedOptions[0].textContent}.`);
  };
  $('#pref-scale').onchange=e=>{
-  const val=e.target.value;activePresetId='';
+  const val=e.target.value;activePresetId='';delete visual.preset;
   visual.textScale=val;visual.large=val!=='100';
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
   savePreferences(`${tr('Tamaño de texto','Text size')}: ${e.target.selectedOptions[0].textContent}.`);
  };
  for(const el of document.querySelectorAll('[data-preference]'))el.onchange=()=>{
-  const key=el.dataset.preference;activePresetId='';
+  const key=el.dataset.preference;activePresetId='';delete visual.preset;
   visual[key]=el.checked;
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
   const label=el.closest('label').querySelector('strong').textContent;
@@ -445,8 +457,10 @@ function applyPreferences(){
  for(const cls of THEME_CLASSES)document.body.classList.toggle(cls,cls===theme);
  document.body.classList.toggle('large',scale==='125');
  document.body.classList.toggle('text-scale-150',scale==='150');
+ document.body.classList.toggle('preset-deaf',activePresetId==='deaf');
  if($('#pref-theme'))$('#pref-theme').value=THEME_CLASSES.includes(theme)?theme:'default';
  if($('#pref-scale'))$('#pref-scale').value=['100','125','150'].includes(scale)?scale:'100';
+ document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===activePresetId)));
  for(const el of document.querySelectorAll('[data-preference]')){
   const key=el.dataset.preference;
   const system=key==='reduce-motion'&&systemMotion.matches;
@@ -459,6 +473,7 @@ function applyPreferences(){
 function syncPreferencesFromAccount(){
  if(me?.preferences&&typeof me.preferences==='object'&&Object.keys(me.preferences).length){
   visual={...me.preferences};
+  activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
   if(visual.lang==='en'||visual.lang==='es'){
    currentLang=visual.lang;
    try{localStorage.setItem('tsb-platform-lang',currentLang)}catch{}

@@ -43,6 +43,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     await page.setViewportSize({width:1280,height:900});
     await page.locator('#access-button').click();
     await page.locator('#reset-preferences').click();
+    for(const preset of ['low-vision','colorblind','deaf','dyslexia','senior']){
+     await page.locator(`[data-preset="${preset}"]`).click();await page.waitForTimeout(150);
+     await audit(page,role,'preset-'+preset);
+    }
+    await page.locator('#reset-preferences').click();await page.waitForTimeout(150);
     for(const theme of ['dark-contrast','warm-theme','colorblind-safe']){
      await page.locator('#pref-theme').selectOption(theme);
      await page.locator('#close-access').click();await page.waitForTimeout(150);

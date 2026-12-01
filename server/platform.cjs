@@ -108,10 +108,12 @@ function createPlatform(options={}){
     const allowedBooleans=['contrast','large','spaced','underlined','simple-font','left-aligned','short-lines','strong-focus','reduce-motion','hide-decorations','reading-guide','large-targets','easy-read'];
     const allowedThemes=['default','contrast','dark-contrast','warm-theme','colorblind-safe'];
     const allowedScales=['100','125','150'];
+    const allowedPresets=['low-vision','colorblind','deaf','photophobia','dyslexia','easy-read','motor','senior'];
     const preferences={};
     for(const k of allowedBooleans){if(body[k]!==undefined){if(typeof body[k]!=='boolean')fail(400,'Preferencias inválidas');if(body[k])preferences[k]=true}}
     if(body.theme!==undefined){if(!allowedThemes.includes(body.theme))fail(400,'Tema inválido');if(body.theme!=='default')preferences.theme=body.theme}
     if(body.textScale!==undefined){if(!allowedScales.includes(String(body.textScale)))fail(400,'Tamaño de texto inválido');if(String(body.textScale)!=='100')preferences.textScale=String(body.textScale)}
+    if(body.preset!==undefined&&body.preset!==''){if(!allowedPresets.includes(body.preset))fail(400,'Perfil inválido');preferences.preset=body.preset}
     if(body.lang!==undefined){if(!['es','en'].includes(body.lang))fail(400,'Idioma inválido');preferences.lang=body.lang}
     store.update(user.id,{preferences});send(200,{ok:true,preferences});return;
    }
