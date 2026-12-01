@@ -116,25 +116,56 @@ function createPlatform(options={}){
     store.update(user.id,{preferences});send(200,{ok:true,preferences});return;
    }
    if(p==='/api/profile'&&req.method==='PUT'){
-    const profile={};for(const field of ['headline','skills','interests','bio','portfolio','adjustments']){if(body[field]!==undefined){if(typeof body[field]!=='string'||body[field].length>15000)fail(400,'Perfil inválido');profile[field]=body[field].trim()}}
-    if(profile.portfolio&&!/^https?:\/\//i.test(profile.portfolio))fail(400,'Portafolio debe usar HTTP/HTTPS');store.update(user.id,{profile});send(200,{ok:true});return;
+    const profile={};for(const field of ['headline','skills','interests','bio','portfolio','adjustments','communicationChannel','mediaLink','mediaTranscript']){if(body[field]!==undefined){if(typeof body[field]!=='string'||body[field].length>15000)fail(400,'Perfil inválido');profile[field]=body[field].trim()}}
+    if(body.adjustmentItems!==undefined){
+     if(!Array.isArray(body.adjustmentItems)||body.adjustmentItems.length>20)fail(400,'Ajustes inválidos');
+     profile.adjustmentItems=body.adjustmentItems.map(item=>{
+      if(!item||typeof item!=='object'||typeof item.name!=='string'||!item.name.trim()||item.name.length>120)fail(400,'Ajuste inválido');
+      const notes=typeof item.notes==='string'?item.notes.trim():'';
+      if(notes.length>1000)fail(400,'Nota de ajuste demasiado larga');
+      const visibility=item.visibility==='application'?'application':'private';
+      return {name:item.name.trim(),notes,visibility};
+     });
+    }
+    if(profile.portfolio&&!/^https?:\/\//i.test(profile.portfolio))fail(400,'Portafolio debe usar HTTP/HTTPS');
+    if(profile.mediaLink&&!/^https?:\/\//i.test(profile.mediaLink))fail(400,'El enlace de video debe usar HTTP/HTTPS');
+    store.update(user.id,{profile});send(200,{ok:true});return;
    }
    if(p==='/api/saved'&&req.method==='GET'){send(200,store.all('saved').filter(s=>s.userId===user.id).map(s=>s.jobId));return}
    if(p==='/api/saved'&&req.method==='POST'){auth('candidate');const job=store.all('job').find(j=>j.id===body.jobId&&j.active);if(!job)fail(404,'Vacante no disponible');const saved=store.all('saved').find(s=>s.userId===user.id&&s.jobId===job.id);if(saved)store.remove(saved.id);else add('saved',{userId:user.id,jobId:job.id});send(200,{ok:true});return}
    if(p==='/api/jobs'&&req.method==='POST'){
     auth('company');const fields={};for(const f of ['title','city','mode','salary','functions','skills','environment','conditions'])fields[f]=text(body[f],f==='title'?120:4000);
+    if(typeof body.mediaLink==='string'&&body.mediaLink.trim()){if(!/^https?:\/\//i.test(body.mediaLink.trim())||body.mediaLink.length>500)fail(400,'El enlace de video debe usar HTTP/HTTPS');fields.mediaLink=body.mediaLink.trim()}
+    if(typeof body.mediaTranscript==='string'&&body.mediaTranscript.trim()){if(body.mediaTranscript.length>5000)fail(400,'Transcripción demasiado larga');fields.mediaTranscript=body.mediaTranscript.trim()}
     if(!['Remoto','Híbrido','Presencial'].includes(fields.mode))fail(400,'Modalidad inválida');send(201,add('job',{...fields,company:user.name,ownerId:user.id,active:true}));return;
    }
    const jobMatch=p.match(/^\/api\/jobs\/([^/]+)$/);
    if(jobMatch&&['PUT','DELETE'].includes(req.method)){
     auth('company');const job=store.all('job').find(j=>j.id===jobMatch[1]&&j.ownerId===user.id);if(!job)fail(404,'Vacante inexistente');
-    const patch={};if(req.method==='DELETE')patch.active=false;else for(const f of ['title','city','mode','salary','functions','skills','environment','conditions'])if(body[f]!==undefined)patch[f]=text(body[f],f==='title'?120:4000);
+    const patch={};if(req.method==='DELETE')patch.active=false;else{
+     for(const f of ['title','city','mode','salary','functions','skills','environment','conditions'])if(body[f]!==undefined)patch[f]=text(body[f],f==='title'?120:4000);
+     if(body.mediaLink!==undefined){if(typeof body.mediaLink!=='string'||body.mediaLink.length>500||(body.mediaLink.trim()&&!/^https?:\/\//i.test(body.mediaLink.trim())))fail(400,'El enlace de video debe usar HTTP/HTTPS');patch.mediaLink=body.mediaLink.trim()}
+     if(body.mediaTranscript!==undefined){if(typeof body.mediaTranscript!=='string'||body.mediaTranscript.length>5000)fail(400,'Transcripción demasiado larga');patch.mediaTranscript=body.mediaTranscript.trim()}
+    }
     if(patch.mode&&!['Remoto','Híbrido','Presencial'].includes(patch.mode))fail(400,'Modalidad inválida');send(200,store.update(job.id,patch));return;
    }
    if(p==='/api/applications'&&req.method==='POST'){
     auth('candidate');const job=store.all('job').find(j=>j.id===body.jobId&&j.active);if(!job)fail(404,'Vacante no disponible');if(store.all('application').some(a=>a.jobId===job.id&&a.candidateId===user.id&&a.status!=='withdrawn'))fail(409,'Ya existe una postulación');
-    const {adjustments,...profile}=user.profile;
-    send(201,add('application',{jobId:job.id,ownerId:job.ownerId,candidateId:user.id,candidateName:user.name,profile,sharedAdjustments:body.shareAdjustments===true?(adjustments||''):'',status:'submitted'}));return;
+    const {adjustments,adjustmentItems,communicationChannel,...profile}=user.profile||{};
+    const shareable=(Array.isArray(adjustmentItems)?adjustmentItems:[]).filter(a=>a&&a.visibility==='application');
+    const formatItem=a=>a.notes?`${a.name}: ${a.notes}`:a.name;
+    let sharedAdjustments='';
+    if(Array.isArray(body.selectedAdjustments)||body.shareCustomAdjustment!==undefined){
+     const picked=Array.isArray(body.selectedAdjustments)?shareable.filter(a=>body.selectedAdjustments.includes(a.name)).map(formatItem):[];
+     if(body.shareCustomAdjustment===true&&adjustments)picked.push(adjustments);
+     sharedAdjustments=picked.join('\n');
+    }else if(body.shareAdjustments===true){
+     const allShared=shareable.map(formatItem);
+     if(adjustments)allShared.push(adjustments);
+     sharedAdjustments=allShared.join('\n');
+    }
+    const sharedCommunicationChannel=body.shareCommunicationChannel===true&&communicationChannel?communicationChannel:'';
+    send(201,add('application',{jobId:job.id,ownerId:job.ownerId,candidateId:user.id,candidateName:user.name,profile,sharedAdjustments,sharedCommunicationChannel,status:'submitted'}));return;
    }
    if(p==='/api/applications'&&req.method==='GET'){send(200,store.all('application').filter(a=>a.candidateId===user.id||a.ownerId===user.id));return}
    const appMatch=p.match(/^\/api\/applications\/([^/]+)$/);
