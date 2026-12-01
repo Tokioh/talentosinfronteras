@@ -33,10 +33,47 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`Reflujo ${role}/${route} a ${width}px`)}await page.setViewportSize({width:1280,height:900});
    }
    await page.locator('#access-button').click();
+   await page.locator('#pref-theme').selectOption('contrast');
+   await page.locator('#pref-scale').selectOption('125');
    for(const box of await page.locator('[data-preference]').all())await box.check();
    await page.locator('#close-access').click();await page.waitForTimeout(250);
    for(const width of [320,375,768]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`Preferencias ${role} a ${width}px`)}
    await audit(page,role,'all-preferences');
+   if(role==='candidate'){
+    await page.setViewportSize({width:1280,height:900});
+    await page.locator('#access-button').click();
+    await page.locator('#reset-preferences').click();
+    for(const theme of ['dark-contrast','warm-theme','colorblind-safe']){
+     await page.locator('#pref-theme').selectOption(theme);
+     await page.locator('#close-access').click();await page.waitForTimeout(150);
+     await audit(page,role,'theme-'+theme);
+     await page.locator('#access-button').click();
+    }
+    await page.locator('#pref-theme').selectOption('default');
+    await page.locator('#pref-scale').selectOption('150');
+    await page.locator('#close-access').click();await page.waitForTimeout(150);
+    for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`Escala 150% a ${width}px`)}
+    await page.setViewportSize({width:1280,height:900});
+    await audit(page,role,'text-scale-150');
+    await page.locator('#access-button').click();
+    await page.locator('#open-aac-tool').click();await page.locator('#aac-dialog[open]').waitFor();
+    await audit(page,role,'aac-dialog');
+    await page.locator('#close-aac').click();
+    await page.locator('#open-a11y-help').click();await page.locator('#a11y-help-dialog[open]').waitFor();
+    await audit(page,role,'a11y-help-dialog');
+    await page.locator('#close-a11y-help').click();
+    await page.locator('#close-access').click();await page.waitForTimeout(220);
+    await page.locator('[data-lang="en"]').click();
+    await page.waitForFunction(()=>document.documentElement.lang==='en');
+    await audit(page,role,'english-mode');
+    await page.locator('#access-button').click();await page.waitForTimeout(220);
+    await audit(page,role,'english-access-widget');
+    await page.locator('#close-access').click();await page.waitForTimeout(220);
+    for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`English reflow a ${width}px`)}
+    await page.setViewportSize({width:1280,height:900});
+    await page.locator('[data-lang="es"]').click();
+    await page.waitForFunction(()=>document.documentElement.lang==='es');
+   }
    await context.close();
   }
   const out=path.join(__dirname,'../test-results');fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'wcag-report.json'),JSON.stringify(report,null,2));
