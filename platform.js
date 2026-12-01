@@ -2,140 +2,539 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me=null,view='jobs',jobs=[],applications=[],messages=[],saved=[],demoAccounts=[],selectedConversation='',conditionFilter='Todas las vacantes';
-let statusTimer;const say=s=>{$('#status').textContent=s;clearTimeout(statusTimer);statusTimer=setTimeout(()=>$('#status').textContent='',8000)};
-const titles={home:'Inicio',login:'Iniciar sesión',register:'Crear cuenta',how:'Cómo funciona',dashboard:'Mi resumen',publish:'Publicar vacante',jobs:'Explorar vacantes',profile:'Mi perfil y currículum',adjustments:'Mis ajustes razonables',applications:'Mis postulaciones',messages:'Mensajes',reviews:'Ayuda y revisión humana',company:'Espacio para empresas'};
+const ADJUSTMENT_GROUPS=[
+ ['Comunicación',[
+  ['Comunicación escrita','Recibir instrucciones y coordinación 100 % en texto, sin llamadas telefónicas obligatorias.'],
+  ['Entrevista escrita o con apoyo de voz','Participar en entrevistas por chat escrito, preguntas asíncronas o comunicador texto a voz (CAA).']
+ ]],
+ ['Auditivo y lengua de señas',[
+  ['Subtítulos o intérprete de lengua de señas','Reuniones y entrevistas con subtítulos en vivo o intérprete de Lengua de Señas (LSEC).'],
+  ['Inducción accesible','Formación paso a paso con videos subtitulados, transcripción y guías claras por escrito.']
+ ]],
+ ['Visual y lectura',[
+  ['Documentos accesibles','Software, documentos y herramientas compatibles con lectores de pantalla y teclado.'],
+  ['Pruebas técnicas accesibles','Evaluaciones sin CAPTCHA visual, con formato accesible y tiempo adecuado.']
+ ]],
+ ['Físico y entorno',[
+  ['Acceso sin escalones','Ruta de entrada, rampa, circulación y espacios sin escalones o con ascensor.'],
+  ['Baño adaptado','Servicios higiénicos accesibles y adaptados en las instalaciones.'],
+  ['Puesto ajustable','Adaptar altura, distribución o equipamiento ergonómico del puesto de trabajo.']
+ ]],
+ ['Tiempo y concentración',[
+  ['Horarios flexibles','Acordar horarios de inicio, pausas regulares o distribución flexible de la jornada.']
+ ]]
+];
+const ADJUSTMENT_CATALOG=ADJUSTMENT_GROUPS.flatMap(([,items])=>items);
+const CONDITION_FILTERS=['Todas las vacantes','Horarios flexibles','Comunicación escrita','Documentos accesibles','Inducción accesible','Acceso sin escalones'];
+const normText=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const VALID_VIEWS=new Set(['home','login','register','how','dashboard','publish','jobs','profile','adjustments','applications','messages','reviews','company']);
+function getTitle(v){
+ return ({
+  home:tr('Inicio','Home'),
+  login:tr('Iniciar sesión','Sign in'),
+  register:tr('Crear cuenta','Create account'),
+  how:tr('Cómo funciona','How it works'),
+  dashboard:tr('Mi resumen','My overview'),
+  publish:tr('Publicar vacante','Post a job'),
+  jobs:tr('Explorar vacantes','Explore jobs'),
+  profile:tr('Mi perfil y currículum','My profile & resume'),
+  adjustments:tr('Mis ajustes razonables','My workplace accommodations'),
+  applications:tr('Mis postulaciones','My applications'),
+  messages:tr('Mensajes','Messages'),
+  reviews:tr('Ayuda y revisión humana','Help & human review'),
+  company:tr('Espacio para empresas','Company workspace')
+ })[v]||tr('Explorar vacantes','Explore jobs');
+}
+let lastNonStatusFocus=null;
+function clearStatus(){$('#status').hidden=true;$('#status-text').textContent=''}
+function say(s){
+ if(!s){clearStatus();return}
+ $('#status-text').textContent=s;$('#status').hidden=false;
+ const live=$('#status-live');live.textContent='';requestAnimationFrame(()=>{live.textContent=s});
+}
+$('#dismiss-status').onclick=()=>{clearStatus();(lastNonStatusFocus&&lastNonStatusFocus.isConnected?lastNonStatusFocus:$('#content')).focus()};
+let confirmResolver=null,confirmTrigger=null;
+function askConfirm({title=tr('Confirmar acción','Confirm action'),message,confirmLabel=tr('Confirmar','Confirm'),cancelLabel=tr('Cancelar','Cancel')}){
+ const dialog=$('#confirm-dialog');if(dialog.open)dialog.close();
+ confirmTrigger=document.activeElement;
+ $('#confirm-title').textContent=title;$('#confirm-message').textContent=message;
+ $('#confirm-accept').textContent=confirmLabel;$('#confirm-cancel').textContent=cancelLabel;
+ return new Promise(resolve=>{confirmResolver=resolve;dialog.showModal();$('#confirm-title').focus()});
+}
+function finishConfirm(result){
+ const dialog=$('#confirm-dialog'),resolve=confirmResolver;confirmResolver=null;
+ if(dialog.open)dialog.close();
+ if(confirmTrigger&&confirmTrigger.isConnected)confirmTrigger.focus();
+ confirmTrigger=null;resolve?.(result);
+}
+$('#confirm-accept').onclick=()=>finishConfirm(true);
+$('#confirm-cancel').onclick=()=>finishConfirm(false);
+$('#confirm-dialog').addEventListener('cancel',e=>{e.preventDefault();finishConfirm(false)});
 const heading=(eyebrow,title,description)=>`<div class="intro-heading"><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p class="lead">${description}</p></div>`;
-const hero=()=>`<section class="hero"><div><span class="eyebrow">El siguiente paso empieza contigo</span><h1>Hay un lugar para tu talento.</h1><p class="lead">Encuentra oportunidades que conectan con lo que sabes hacer y con las condiciones que necesitas para dar lo mejor.</p><a class="text" href="#${me?'profile':'jobs'}">${me?'Completar mi perfil':'Explorar oportunidades'} →</a></div><div class="hero-art" aria-hidden="true"><span>↗</span><small>Habilidades que abren puertas</small></div></section>`;
-async function api(url,method='GET',body){const r=await fetch('/api/'+url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.error||'Error de conexión');return data}
+const hero=()=>`<section class="hero"><div><span class="eyebrow">${esc(tr('El siguiente paso empieza contigo','Your next step starts with you'))}</span><h1>${esc(tr('Hay un lugar para tu talento.','There is a place for your talent.'))}</h1><p class="lead">${esc(tr('Encuentra oportunidades que conectan con lo que sabes hacer y con las condiciones que necesitas para dar lo mejor.','Find opportunities that match what you can do and the workplace conditions you need to thrive.'))}</p><a class="text" href="#${me?'profile':'jobs'}">${esc(me?tr('Completar mi perfil','Complete my profile'):tr('Explorar oportunidades','Explore opportunities'))} <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"><span>↗</span><small>${esc(tr('Habilidades que abren puertas','Skills that open doors'))}</small></div></section>`;
+async function api(url,method='GET',body){const r=await fetch('/api/'+url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.error||tr('Error de conexión','Connection error'));return data}
 const field=(name,label,value='',type='text')=>`<label class="field"><span>${label} <span aria-hidden="true">*</span></span><input name="${name}" type="${type}" value="${esc(value)}" autocomplete="${type==='password'?'current-password':type==='email'?'email':name==='name'?'name':'off'}" required maxlength="${type==='password'?200:name==='title'?120:name==='name'?90:type==='email'?254:4000}"></label>`;
-const area=(name,label,value='',required=true)=>`<label class="field full"><span>${label}${required?' <span aria-hidden="true">*</span>':''}</span><textarea name="${name}" maxlength="15000" ${required?'required':''}>${esc(value)}</textarea></label>`;
+const area=(name,label,value='',required=true,dictate=false,example='')=>`<label class="field full"><span>${label}${required?' <span aria-hidden="true">*</span>':''}</span><textarea name="${name}" maxlength="15000" ${required?'required':''} ${dictate?'data-dictate="true"':''}>${esc(value)}</textarea>${example?`<small class="help">${esc(tr('Ejemplo:','Example:'))} ${esc(example)}</small>`:''}</label>`;
+function conditionsFields(existing=''){
+ const parts=String(existing||'').split(',').map(s=>s.trim()).filter(Boolean);
+ const catalogNorm=new Set(ADJUSTMENT_CATALOG.map(([n])=>normText(n)));
+ const matched=new Set(parts.map(normText).filter(n=>catalogNorm.has(n)));
+ const extras=parts.filter(p=>!catalogNorm.has(normText(p))).join(', ');
+ return `<fieldset class="field full conditions-checklist"><legend>${esc(tr('Ajustes disponibles en este puesto','Accommodations available in this role'))} <span aria-hidden="true">*</span></legend><p class="help">${esc(tr('Marca las condiciones accesibles agrupadas por necesidad o añade detalles adicionales debajo.','Select accessible conditions grouped by need or add extra details below.'))}</p>${ADJUSTMENT_GROUPS.map(([group,items])=>`<fieldset class="conditions-group"><legend>${esc(adjGroupLabel(group))}</legend><div class="conditions-grid">${items.map(([name,desc])=>`<label><input type="checkbox" name="conditionsCheck" value="${esc(name)}" ${matched.has(normText(name))?'checked':''}><span><strong>${esc(adjLabel(name))}</strong><small>${esc(adjDesc(name,desc))}</small></span></label>`).join('')}</div></fieldset>`).join('')}</fieldset>${area('conditionsExtra',tr('Otros ajustes o detalles adicionales (opcional)','Other accommodations or extra details (optional)'),extras,false,true,tr('Software compatible con NVDA, estacionamiento accesible o pausas adicionales.','NVDA-compatible software, accessible parking, or extra breaks.'))}`;
+}
+function collectConditions(form){
+ const checked=[...form.querySelectorAll('input[name="conditionsCheck"]:checked')].map(el=>el.value.trim());
+ const extra=(form.elements.conditionsExtra?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
+ return [...new Set([...checked,...extra])].join(', ');
+}
 const formData=f=>Object.fromEntries(new FormData(f));
-function demoCards(){return demoAccounts.length?`<section class="demo-accounts" aria-labelledby="demo-accounts-title"><span class="eyebrow">Explora la plataforma</span><h2 id="demo-accounts-title">Prueba con un perfil de ejemplo</h2><p class="help">Selecciona un cuadro para completar los datos. Luego pulsa «Entrar a mi espacio».</p><div class="demo-account-grid">${demoAccounts.map((account,i)=>`<button type="button" class="demo-account demo-account-${esc(account.role)}" data-demo-account="${i}" aria-pressed="false"><span class="demo-account-icon" aria-hidden="true">${{candidate:'◉',company:'▦',reviewer:'♧'}[account.role]}</span><strong>${esc({candidate:'Candidata',company:'Empresa',reviewer:'Revisor'}[account.role])}</strong><span>${esc(account.name.split(' · ')[0])}</span><small>${esc(account.email)}</small></button>`).join('')}</div><p class="help demo-warning">Cuentas compartidas de demostración. No introduzcas datos personales ni información sensible; otros visitantes pueden acceder a estos perfiles.</p></section>`:''}
+function readFormState(f){
+ const state={};
+ for(const el of f.elements){
+  if(!el.name)continue;
+  if(el.type==='checkbox'){
+   if(f.querySelectorAll(`input[type="checkbox"][name="${CSS.escape(el.name)}"]`).length>1){
+    if(!Array.isArray(state[el.name]))state[el.name]=[];
+    if(el.checked)state[el.name].push(el.value);
+   }else state[el.name]=el.checked;
+  }else state[el.name]=el.value;
+ }
+ return state;
+}
+function restoreFormState(f,draft){
+ for(const el of f.elements){
+  if(!el.name||!Object.hasOwn(draft,el.name))continue;
+  if(el.type==='checkbox'){
+   el.checked=Array.isArray(draft[el.name])?draft[el.name].includes(el.value):Boolean(draft[el.name]);
+  }else el.value=draft[el.name];
+ }
+}
+function demoCards(){
+ return demoAccounts.length?`<section class="demo-accounts" aria-labelledby="demo-accounts-title"><span class="eyebrow">${esc(tr('Explora la plataforma','Explore the platform'))}</span><h2 id="demo-accounts-title">${esc(tr('Prueba con un perfil de ejemplo','Try with a demo profile'))}</h2><p class="help">${esc(tr('Selecciona un cuadro para completar los datos. Luego pulsa «Entrar a mi espacio».','Select a card to fill in the credentials. Then click "Sign in to my space".'))}</p><div class="demo-account-grid">${demoAccounts.map((account,i)=>`<button type="button" class="demo-account demo-account-${esc(account.role)}" data-demo-account="${i}" aria-pressed="false"><span class="demo-account-icon" aria-hidden="true">${{candidate:'◉',company:'▦',reviewer:'♧'}[account.role]}</span><strong>${esc({candidate:tr('Candidata','Candidate'),company:tr('Empresa','Company'),reviewer:tr('Revisor','Reviewer')}[account.role])}</strong><span>${esc(account.name.split(' · ')[0])}</span><small>${esc(account.email)}</small></button>`).join('')}</div><p class="help demo-warning">${esc(tr('Cuentas compartidas de demostración. No introduzcas datos personales ni información sensible; otros visitantes pueden acceder a estos perfiles.','Shared demo accounts. Do not enter personal or sensitive data; other visitors can access these profiles.'))}</p></section>`:'';
+}
 function bindDemoCards(){document.querySelectorAll('[data-demo-account]').forEach(button=>button.onclick=()=>{
  const account=demoAccounts[Number(button.dataset.demoAccount)],form=document.querySelector('form[data-action="login"]');if(!account||!form)return;
  form.elements.email.value=account.email;form.elements.password.value=account.password;
  for(const input of [form.elements.email,form.elements.password]){input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}
  document.querySelectorAll('[data-demo-account]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
- say('Datos de '+account.name+' completados. Pulsa «Entrar a mi espacio» para continuar.');form.querySelector('button').focus();
+ say(tr('Datos de '+account.name+' completados. Pulsa «Entrar a mi espacio» para continuar.','Credentials for '+account.name+' filled in. Click "Sign in to my space" to continue.'));
+ form.querySelector('button').focus();
 })}
 const formDrafts=new Map();
-const draftActions=new Set(['profile','job','edit-job','message','review']);
+const draftActions=new Set(['profile','adjustments','job','edit-job','message','review']);
 const draftKey=f=>[me?.id||'',view,f.dataset.action,f.dataset.id||''].join(':');
-document.addEventListener('input',e=>{const f=e.target.closest('form');if(!f||!draftActions.has(f.dataset.action))return;const value=JSON.stringify(formData(f));if(value===f.dataset.baseline)formDrafts.delete(f.dataset.draftKey);else formDrafts.set(f.dataset.draftKey,formData(f))});
+function persistDrafts(){try{if(formDrafts.size)localStorage.setItem('tsb-form-drafts',JSON.stringify([...formDrafts.entries()]));else localStorage.removeItem('tsb-form-drafts')}catch{}}
+function loadDrafts(){try{const raw=JSON.parse(localStorage.getItem('tsb-form-drafts')||'[]');if(Array.isArray(raw))for(const [k,v] of raw)if(typeof k==='string'&&v&&typeof v==='object')formDrafts.set(k,v)}catch{}}
+function clearAllDrafts(){formDrafts.clear();persistDrafts()}
+loadDrafts();
+document.addEventListener('input',e=>{const f=e.target.closest('form');if(!f||!draftActions.has(f.dataset.action))return;const value=JSON.stringify(readFormState(f));if(value===f.dataset.baseline)formDrafts.delete(f.dataset.draftKey);else formDrafts.set(f.dataset.draftKey,readFormState(f));persistDrafts()});
 document.addEventListener('change',e=>{if(e.target.closest('form'))e.target.dispatchEvent(new Event('input',{bubbles:true}))});
 window.addEventListener('beforeunload',e=>{if(formDrafts.size){e.preventDefault();e.returnValue=''}});
 let fieldId=0;
 function formErrors(form,errors){
  form.querySelector('.form-errors')?.remove();if(!errors.length)return;
  const summary=document.createElement('div');summary.className='form-errors';summary.setAttribute('role','alert');summary.tabIndex=-1;
- summary.innerHTML='<h2>Revisa los datos antes de continuar</h2><ul>'+errors.map(({input,message})=>`<li>${input?`<a href="#${input.id}">${esc(message)}</a>`:esc(message)}</li>`).join('')+'</ul>';
+ summary.innerHTML=`<h2>${esc(tr('Revisa los datos antes de continuar','Review the details before continuing'))}</h2><ul>`+errors.map(({input,message})=>`<li>${input?`<a href="#${input.id}">${esc(message)}</a>`:esc(message)}</li>`).join('')+'</ul>';
  summary.querySelectorAll('a').forEach(link=>link.onclick=e=>{e.preventDefault();document.getElementById(link.hash.slice(1))?.focus()});form.prepend(summary);summary.focus();
 }
 function validateForm(form){
  const errors=[];
+ form.querySelectorAll('.fieldset-error').forEach(el=>el.remove());
  for(const input of form.querySelectorAll('input,textarea,select')){
   input.removeAttribute('aria-invalid');document.getElementById(input.id+'-error')?.remove();
   const description=(input.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==input.id+'-error').join(' ');if(description)input.setAttribute('aria-describedby',description);else input.removeAttribute('aria-describedby');
-  let message='';const label=input.closest('label')?.childNodes[0]?.textContent.trim().replace(/\s*\*$/,'')||'Este campo';
-  if(input.required&&!input.value.trim())message=label+': completa este campo.';
-  else if(input.validity.typeMismatch)message=label+': introduce un formato válido.';
-  else if(input.minLength>0&&input.value.length<input.minLength)message=label+': escribe al menos '+input.minLength+' caracteres.';
-  else if(input.maxLength>0&&input.value.length>input.maxLength)message=label+': el máximo es '+input.maxLength+' caracteres.';
-  else if(input.name==='portfolio'&&input.value.trim()&&!/^https?:\/\//i.test(input.value.trim()))message='Portafolio: usa una dirección que empiece por https:// o http://.';
-  else if(input.name==='skills'&&input.required&&!input.value.split(',').some(s=>s.trim()))message='Competencias: añade al menos una habilidad.';
+  let message='';const label=input.closest('label')?.childNodes[0]?.textContent.trim().replace(/\s*\*$/,'')||tr('Este campo','This field');
+  if(input.required&&!input.value.trim())message=label+tr(': completa este campo.',': please complete this field.');
+  else if(input.validity.typeMismatch)message=label+tr(': introduce un formato válido.',': enter a valid format.');
+  else if(input.minLength>0&&input.value.length<input.minLength)message=label+tr(': escribe al menos '+input.minLength+' caracteres.',': enter at least '+input.minLength+' characters.');
+  else if(input.maxLength>0&&input.value.length>input.maxLength)message=label+tr(': el máximo es '+input.maxLength+' caracteres.',': maximum length is '+input.maxLength+' characters.');
+  else if((input.name==='portfolio'||input.name==='mediaLink')&&input.value.trim()&&!/^https?:\/\//i.test(input.value.trim()))message=label+tr(': usa una dirección que empiece por https:// o http://.',': use a URL starting with https:// or http://.');
+  else if(input.name==='skills'&&input.required&&!input.value.split(',').some(s=>s.trim()))message=tr('Competencias: añade al menos una habilidad.','Skills: add at least one skill.');
   if(message){input.setAttribute('aria-invalid','true');const note=document.createElement('small');note.id=input.id+'-error';note.className='field-error';note.textContent=message;input.after(note);const described=(input.getAttribute('aria-describedby')||'').split(' ').filter(s=>s&&s!==note.id);input.setAttribute('aria-describedby',[...described,note.id].join(' '));errors.push({input,message})}
+ }
+ const firstCondition=form.querySelector('input[name="conditionsCheck"]');
+ if(firstCondition&&!collectConditions(form)){
+  const message=tr('Ajustes disponibles: selecciona al menos una condición o describe otra.','Available accommodations: select at least one condition or describe another.');
+  const note=document.createElement('small');note.className='field-error fieldset-error';note.textContent=message;
+  firstCondition.closest('fieldset').append(note);errors.push({input:firstCondition,message});
  }
  formErrors(form,errors);return !errors.length;
 }
 function bindForms(){document.querySelectorAll('form:not([data-bound])').forEach(f=>{
  f.dataset.bound='true';f.noValidate=true;
- if(f.querySelector('[required]')){const hint=document.createElement('p');hint.className='help required-hint';hint.textContent='Los campos marcados con * son obligatorios.';f.prepend(hint)}
+ if(f.querySelector('[required],.conditions-checklist')){const hint=document.createElement('p');hint.className='help required-hint';hint.textContent=tr('Los campos marcados con * son obligatorios.','Fields marked with * are required.');f.prepend(hint)}
  f.querySelectorAll('label').forEach(label=>{if(!label.querySelector('input[type=checkbox]'))label.classList.add('field')});
  f.querySelectorAll('input,textarea,select').forEach(input=>{if(!input.id)input.id='platform-field-'+(++fieldId)});
  if(draftActions.has(f.dataset.action)){
-  f.dataset.draftKey=draftKey(f);f.dataset.baseline=JSON.stringify(formData(f));const draft=formDrafts.get(f.dataset.draftKey);
-  if(draft){for(const input of f.elements)if(input.name&&Object.hasOwn(draft,input.name))input.value=draft[input.name];const note=document.createElement('p');note.className='help draft-note';note.textContent='Borrador recuperado en esta pestaña. Todavía no se ha guardado ni enviado.';f.prepend(note)}
+  f.dataset.draftKey=draftKey(f);f.dataset.baseline=JSON.stringify(readFormState(f));const draft=formDrafts.get(f.dataset.draftKey);
+  if(draft){
+   restoreFormState(f,draft);
+   const note=document.createElement('div');note.className='help draft-note';
+   note.innerHTML=`<span>${esc(tr('Borrador recuperado automáticamente en este navegador. Todavía no se ha guardado ni enviado.','Draft automatically restored in this browser. It has not been saved or sent yet.'))}</span><button type="button" class="secondary" data-discard-draft>${esc(tr('Descartar borrador','Discard draft'))}</button>`;
+   note.querySelector('[data-discard-draft]').onclick=()=>{restoreFormState(f,JSON.parse(f.dataset.baseline));formDrafts.delete(f.dataset.draftKey);persistDrafts();note.remove();say(tr('Borrador descartado.','Draft discarded.'))};
+   f.prepend(note);
+  }
  }
  if(f.dataset.action==='register'){const input=f.elements.password;input.autocomplete='new-password';input.minLength=12}
- f.addEventListener('submit',async e=>{e.preventDefault();if(!validateForm(f))return;const b=f.querySelector('button[type=submit],button:not([type])');if(!b||b.disabled)return;const text=b.textContent;b.disabled=true;b.textContent='Procesando…';f.setAttribute('aria-busy','true');
- const draft=formDrafts.get(f.dataset.draftKey);formDrafts.delete(f.dataset.draftKey);
- try{await handlers[f.dataset.action](f);if(f.isConnected){f.dataset.baseline=JSON.stringify(formData(f));f.querySelector('.draft-note')?.remove()}}catch(error){if(draft)formDrafts.set(f.dataset.draftKey,draft);formErrors(f,[{message:error.message}]);say(error.message)}finally{if(b.isConnected){b.disabled=b.dataset.complete==='true';if(b.textContent==='Procesando…')b.textContent=text;f.removeAttribute('aria-busy')}}
+ f.addEventListener('submit',async e=>{e.preventDefault();if(!validateForm(f))return;const b=f.querySelector('button[type=submit],button:not([type])');if(!b||b.disabled)return;const text=b.textContent;const busyText=tr('Procesando…','Processing…');b.disabled=true;b.textContent=busyText;f.setAttribute('aria-busy','true');
+ const draft=formDrafts.get(f.dataset.draftKey);formDrafts.delete(f.dataset.draftKey);persistDrafts();
+ try{await handlers[f.dataset.action](f);if(f.isConnected){f.dataset.baseline=JSON.stringify(readFormState(f));f.querySelector('.draft-note')?.remove()}}catch(error){if(draft){formDrafts.set(f.dataset.draftKey,draft);persistDrafts()}formErrors(f,[{message:error.message}]);say(error.message)}finally{if(b.isConnected){b.disabled=b.dataset.complete==='true';if(b.textContent===busyText)b.textContent=text;f.removeAttribute('aria-busy')}}
  });
 })}
+function renderProfileView(){
+ const p=me.profile||{};
+ if(me.role==='company'){
+  $('#content').innerHTML=heading(tr('Identidad empresarial','Company identity'),tr('Presenta tu empresa.','Present your company.'),tr('Completa la información que ayuda a conocer tu organización.','Complete the details that help candidates learn about your organization.'))+`<form class="panel" data-action="profile"><h2>${esc(tr('Información de la empresa','Company information'))}</h2><div class="form-grid">${area('headline',tr('Actividad o sector','Industry or activity'),p.headline,false)}${area('skills',tr('Especialidades (opcional)','Specialties (optional)'),p.skills,false)}${area('interests',tr('Áreas de talento de interés','Talent areas of interest'),p.interests,false)}${area('bio',tr('Sobre la empresa','About the company'),p.bio,false,true)}${area('portfolio',tr('Sitio web o portafolio HTTP/HTTPS','Website or portfolio HTTP/HTTPS'),p.portfolio,false)}${area('mediaLink',tr('Enlace a video institucional en Lengua de Señas o accesible (opcional, HTTP/HTTPS)','Link to institutional sign language or accessible video (optional, HTTP/HTTPS)'),p.mediaLink,false)}${area('mediaTranscript',tr('Transcripción del video institucional (opcional)','Transcript of institutional video (optional)'),p.mediaTranscript,false,true)}</div><div class="actions"><button>${esc(tr('Guardar perfil','Save profile'))}</button></div></form>`;
+  return;
+ }
+ const checks=[Boolean(p.headline),Boolean(p.skills),Boolean(p.bio),Boolean(p.communicationChannel),Boolean(p.portfolio||p.mediaLink)];
+ const done=checks.filter(Boolean).length,pct=Math.round((done/checks.length)*100);
+ const sampleSkills=isEn()
+  ?['Customer support','Communication','Excel','Organization','Digital tools','Writing','Accessibility']
+  :['Atención al cliente','Comunicación','Excel','Organización','Herramientas digitales','Redacción','Accesibilidad'];
+ $('#content').innerHTML=heading(tr('Lo que sabes hacer','What you can do'),tr('Tu talento, en tus palabras.','Your talent, in your own words.'),tr('Presenta tu experiencia sin revelar diagnósticos ni información médica.','Present your experience without disclosing diagnoses or medical information.'))
+ +`<section class="profile-progress" aria-labelledby="progress-heading"><div class="section-line"><h2 id="progress-heading">${esc(tr(`Progreso de tu perfil: ${done} de ${checks.length} bloques (${pct} %)`,`Profile progress: ${done} of ${checks.length} sections (${pct}%)`))}</h2><button type="button" class="secondary" id="toggle-stepper" aria-pressed="false">${esc(tr('Activar modo paso a paso','Enable step-by-step mode'))}</button></div><div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(tr('Progreso del perfil profesional','Professional profile progress'))}"><div class="progress-fill" style="width:${pct}%"></div></div><div class="step-bar" id="profile-step-bar" hidden><button type="button" class="secondary step-tab" data-step="1" aria-current="step">${esc(tr('1. Presentación','1. Overview'))}</button><button type="button" class="secondary step-tab" data-step="2">${esc(tr('2. Experiencia','2. Experience'))}</button><button type="button" class="secondary step-tab" data-step="3">${esc(tr('3. Comunicación y video','3. Communication & video'))}</button></div></section>`
+ +`<form class="panel" data-action="profile"><div class="profile-step" data-step-panel="1"><h2>${esc(tr('1. Tu presentación y competencias','1. Your overview & skills'))}</h2><div class="form-grid">${area('headline',tr('Título profesional o puesto que buscas','Professional headline or target role'),p.headline,false,false,tr('Asistente administrativa, soporte escrito al cliente o analista de datos','Administrative assistant, written customer support, or data analyst'))}${area('skills',tr('Competencias separadas por comas','Skills separated by commas'),p.skills,true,false,tr('Atención al cliente, Excel, redacción clara, organización','Customer support, Excel, clear writing, organization'))}<div class="field full"><span class="help">${esc(tr('Ejemplos rápidos (pulsa para añadir a tus competencias):','Quick examples (click to add to your skills):'))}</span><div class="skill-chips">${sampleSkills.map(s=>`<button type="button" class="secondary skill-chip" data-add-skill="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div></div></div></div><div class="profile-step" data-step-panel="2"><h2>${esc(tr('2. Experiencia e intereses','2. Experience & interests'))}</h2><div class="form-grid">${area('interests',tr('Intereses laborales','Career interests'),p.interests,false,false,tr('Trabajo remoto, administración, atención por chat o accesibilidad digital','Remote work, administration, chat support, or digital accessibility'))}${area('bio',tr('Currículum en texto (experiencia, formación y proyectos)','Text resume (experience, education, and projects)'),p.bio,false,true,tr('2 años atendiendo consultas por correo y chat, organizando reportes en Excel y coordinando citas.','2 years handling email and chat inquiries, organizing Excel reports, and scheduling appointments.'))}${area('portfolio',tr('Portafolio HTTP/HTTPS','Portfolio URL (HTTP/HTTPS)'),p.portfolio,false,false,'https://mi-portafolio.ejemplo.org')}</div></div><div class="profile-step" data-step-panel="3"><h2>${esc(tr('3. Comunicación preferida y video en Lengua de Señas','3. Preferred communication & sign language video'))}</h2><div class="form-grid"><label class="field full"><span>${esc(tr('Canal preferido para entrevistas y coordinación (privado salvo confirmación al postular)','Preferred channel for interviews and coordination (private unless shared when applying)'))}</span><select name="communicationChannel">${COMMUNICATION_CHANNELS.map(c=>`<option value="${esc(c)}" ${(p.communicationChannel||'')===c?'selected':''}>${esc(channelLabel(c))}</option>`).join('')}</select></label>${area('mediaLink',tr('Enlace a tu videopresentación en Lengua de Señas (LSEC) o video accesible (opcional, HTTP/HTTPS)','Link to your sign language (LSEC/ASL) or accessible intro video (optional, HTTP/HTTPS)'),p.mediaLink,false,false,'https://video-accesible.ejemplo.org/mi-presentacion')}${area('mediaTranscript',tr('Transcripción escrita de tu video (opcional)','Written transcript of your video (optional)'),p.mediaTranscript,false,true,tr('Hola, soy Ana. Tengo experiencia en gestión documental y prefiero entrevistas por chat escrito.','Hi, I am Ana. I have experience in document management and prefer written chat interviews.'))}</div></div><p class="help">${esc(tr('Tu canal preferido y tus ajustes permanecen privados salvo confirmación expresa en cada postulación.','Your preferred channel and accommodations remain private unless explicitly shared on each application.'))}</p><div class="actions"><button type="button" class="secondary" id="prev-step" hidden><span aria-hidden="true">←</span> ${esc(tr('Paso anterior','Previous step'))}</button><button type="button" class="secondary" id="next-step" hidden>${esc(tr('Siguiente paso','Next step'))} <span aria-hidden="true">→</span></button><button>${esc(tr('Guardar perfil','Save profile'))}</button></div></form>`
+ +`<section class="panel" aria-labelledby="local-media-heading"><h2 id="local-media-heading">${esc(tr('Presentación multimedia local (LSEC / Audio con subtítulos)','Local media intro (Sign language / Captioned audio)'))}</h2><p class="help">${esc(tr('Puedes guardar un video en Lengua de Señas o un audio en este dispositivo con transcripción obligatoria y subtítulos WebVTT (.vtt). No se analiza voz, rostro ni emociones. El archivo permanece en este navegador.','You can save a sign language video or audio file on this device with a required transcript and WebVTT (.vtt) captions. No voice, face, or emotion analysis is performed. The file stays in this browser.'))}</p><form id="local-media-form" class="form-grid"><label class="field"><span>${esc(tr('Archivo de video o audio','Video or audio file'))}</span><input id="local-media-file" type="file" accept="audio/*,video/*"><small>${esc(tr('Máximo 30 MB. Se conserva en este navegador.','Max 30 MB. Stored locally in this browser.'))}</small></label><label class="field"><span>${esc(tr('Subtítulos WebVTT (obligatorio para video)','WebVTT captions (required for video)'))}</span><input id="local-media-captions" type="file" accept=".vtt,text/vtt"><small>${esc(tr('Archivo .vtt con pistas de tiempo.','Timed captions .vtt file.'))}</small></label><label class="field full"><span>${esc(tr('Transcripción escrita accesible','Accessible written transcript'))}</span><textarea id="local-media-transcript" data-dictate="true" maxlength="15000" placeholder="${esc(tr('Escribe el contenido completo de tu video o audio.','Write the full content of your video or audio.'))}"></textarea></label><div class="actions"><button type="submit">${esc(tr('Guardar presentación local','Save local intro'))}</button><button type="button" class="secondary" id="remove-local-media">${esc(tr('Eliminar presentación local','Remove local intro'))}</button></div></form><div id="local-media-preview"></div></section>`;
+ document.querySelectorAll('[data-add-skill]').forEach(btn=>btn.onclick=()=>{
+  const box=document.querySelector('form[data-action="profile"] [name="skills"]');if(!box)return;
+  const current=box.value.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!current.some(s=>normText(s)===normText(btn.dataset.addSkill))){current.push(btn.dataset.addSkill);box.value=current.join(', ');box.dispatchEvent(new Event('input',{bubbles:true}));say(tr(`Competencia «${btn.dataset.addSkill}» añadida.`,`Skill "${btn.dataset.addSkill}" added.`))}
+ });
+ let stepMode=false,currentStep=1;
+ const syncSteps=()=>{
+  $('#profile-step-bar').hidden=!stepMode;
+  $('#prev-step').hidden=!stepMode||currentStep<=1;
+  $('#next-step').hidden=!stepMode||currentStep>=3;
+  $('#toggle-stepper').setAttribute('aria-pressed',String(stepMode));
+  $('#toggle-stepper').textContent=stepMode?tr('Ver todo en una sola página','View all on one page'):tr('Activar modo paso a paso','Enable step-by-step mode');
+  document.querySelectorAll('[data-step-panel]').forEach(p=>p.dataset.stepHidden=stepMode&&Number(p.dataset.stepPanel)!==currentStep?'true':'false');
+  document.querySelectorAll('.step-tab').forEach(t=>{if(Number(t.dataset.step)===currentStep)t.setAttribute('aria-current','step');else t.removeAttribute('aria-current')});
+ };
+ $('#toggle-stepper').onclick=()=>{stepMode=!stepMode;syncSteps();say(stepMode?tr('Modo paso a paso activado. Mostrando paso 1 de 3.','Step-by-step mode enabled. Showing step 1 of 3.'):tr('Mostrando todo el perfil en una sola página.','Showing the entire profile on one page.'))};
+ document.querySelectorAll('.step-tab').forEach(t=>t.onclick=()=>{currentStep=Number(t.dataset.step);syncSteps()});
+ $('#prev-step').onclick=()=>{if(currentStep>1){currentStep--;syncSteps()}};
+ $('#next-step').onclick=()=>{if(currentStep<3){currentStep++;syncSteps()}};
+ bindLocalMediaSection(me.id);
+}
 async function render(){
+ releaseLocalMediaURLs();
  syncNavigation();
- $('#breadcrumb').textContent='Mi espacio / '+(titles[view]||titles.jobs);document.title=(titles[view]||titles.jobs)+' · TalentoSinBarreras';
- $('#account').innerHTML=me?`<span class="account-name">${esc(me.name)}</span><span class="avatar" aria-label="${esc({candidate:'Candidato',company:'Empresa',reviewer:'Revisor'}[me.role])}">${esc(me.name.charAt(0).toUpperCase())}</span><button id="logout" class="secondary">Salir</button>`:'<a class="text" href="#login">Iniciar sesión</a><a class="button-link" href="#register">Crear cuenta</a>';  
- if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!confirm('Hay borradores sin guardar. ¿Cerrar sesión y descartarlos?'))return;await api('logout','POST',{});formDrafts.clear();me=null;history.replaceState(null,'','#home');await navigate();say('Sesión cerrada.')}catch(e){say(e.message)}};
+ const pageTitle=getTitle(view);
+ $('#breadcrumb').textContent=tr('Mi espacio','My space')+' / '+pageTitle;document.title=pageTitle+' · TalentoSinBarreras';
+ $('#account').innerHTML=me?`<span class="account-name">${esc(me.name)}</span><span class="avatar" aria-label="${esc(roleLabel(me.role))}">${esc(me.name.charAt(0).toUpperCase())}</span><button id="logout" class="secondary">${esc(tr('Salir','Sign out'))}</button>`:`<a class="text" href="#login">${esc(tr('Iniciar sesión','Sign in'))}</a><a class="button-link" href="#register">${esc(tr('Crear cuenta','Create account'))}</a>`;
+ if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!(await askConfirm({title:tr('Hay borradores sin guardar','Unsaved drafts'),message:tr('Si cierras sesión ahora, se descartarán los borradores que todavía no has guardado.','If you sign out now, unsaved drafts in this browser will be discarded.'),confirmLabel:tr('Cerrar sesión y descartar','Sign out & discard'),cancelLabel:tr('Seguir editando','Keep editing')})))return;await api('logout','POST',{});clearAllDrafts();me=null;messages=[];history.replaceState(null,'','#home');await navigate();say(tr('Sesión cerrada.','Signed out.'))}catch(e){say(e.message)}};
  document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  if(!me){await renderPublic();return}
  try{
-  jobs=await api('jobs');saved=await api('saved');
+  const [jobList,savedList,msgList]=await Promise.all([api('jobs'),api('saved'),me.role!=='reviewer'?api('messages'):Promise.resolve([])]);
+  jobs=jobList;saved=savedList;messages=msgList;
+  syncNavigation();
+  document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(view==='dashboard'){await renderDashboard();return}
   if(view==='publish'){renderPublish();return}
   if(view==='profile'){
-   const p=me.profile||{};$('#content').innerHTML=(me.role==='company'?heading('Identidad empresarial','Presenta tu empresa.','Completa la información que ayuda a conocer tu organización.'):heading('Lo que sabes hacer','Tu talento, en tus palabras.','Presenta tu experiencia sin revelar diagnósticos ni información médica.'))+`<form class="panel" data-action="profile"><h2>${me.role==='company'?'Información de la empresa':'Mi perfil profesional'}</h2><div class="form-grid">${area('headline',me.role==='company'?'Actividad o sector':'Título profesional',p.headline,false)}${area('skills',me.role==='company'?'Especialidades (opcional)':'Competencias separadas por comas',p.skills,me.role==='candidate')}${area('interests','Intereses',p.interests,false)}${area('bio',me.role==='company'?'Sobre la empresa':'Currículum en texto',p.bio,false)}${area('portfolio','Portafolio HTTP/HTTPS',p.portfolio,false)}</div><p class="help">Los ajustes no se comparten salvo confirmación expresa en cada postulación. Las empresas no pueden consultar tu perfil privado.</p><div class="actions"><button>Guardar perfil</button></div></form>`;
+   renderProfileView();
   }else if(view==='adjustments'){
-   $('#content').innerHTML=heading('Las condiciones que necesitas','Tus ajustes. Tu decisión.','Describe los ajustes que necesitas. Permanecen privados salvo autorización al postular.')+`<form class="panel" data-action="profile">${area('adjustments','Mis ajustes privados',me.profile?.adjustments,false)}<p class="help">Antes de cada postulación podrás revisar y autorizar si deseas compartir este texto. No incluyas diagnósticos.</p><div class="actions"><button>Guardar mis ajustes</button></div></form>`;
+   const savedItems=Array.isArray(me.profile?.adjustmentItems)?me.profile.adjustmentItems:[];
+   $('#content').innerHTML=heading(tr('Las condiciones que necesitas','The conditions you need'),tr('Tus ajustes. Tu decisión.','Your accommodations. Your choice.'),tr('Activa los ajustes que necesitas por categoría, descríbelos a tu manera y elige uno por uno si podrán compartirse al postular.','Enable the accommodations you need by category, describe them in your own words, and decide one by one whether they may be shared when applying.'))+`<form data-action="adjustments">${ADJUSTMENT_GROUPS.map(([group,items])=>`<fieldset class="adjust-group"><legend>${esc(adjGroupLabel(group))}</legend><div class="adjust-grid">${items.map(([name,desc])=>{const i=ADJUSTMENT_CATALOG.findIndex(([n])=>n===name);const item=savedItems.find(a=>a.name===name);return `<section class="adjust"><label><input type="checkbox" name="enabled-${i}" ${item?'checked':''}><span><strong>${esc(adjLabel(name))}</strong></span></label><p class="help">${esc(adjDesc(name,desc))}</p><label class="field"><span class="help">${esc(tr('Describe qué necesitas (opcional)','Describe what you need (optional)'))}</span><textarea name="notes-${i}" maxlength="1000" placeholder="${esc(tr('Puedes personalizar este ajuste','You can customize this accommodation'))}">${esc(item?.notes||'')}</textarea></label><label class="field"><span class="help">${esc(tr('Visibilidad','Visibility'))}</span><select name="visibility-${i}"><option value="private" ${item?.visibility!=='application'?'selected':''}>${esc(tr('Solo yo · oculto a empresas','Only me · hidden from companies'))}</option><option value="application" ${item?.visibility==='application'?'selected':''}>${esc(tr('Disponible para compartir al postular, con mi confirmación','Available to share when applying, with my confirmation'))}</option></select></label></section>`}).join('')}</div></fieldset>`).join('')}<div class="panel">${area('adjustments',tr('Otro ajuste personalizado (privado por defecto)','Other custom accommodation (private by default)'),me.profile?.adjustments,false,true,tr('Luz suave en el puesto, pausas cada 90 minutos o lector de pantalla NVDA.','Soft lighting at desk, breaks every 90 minutes, or NVDA screen reader.'))}<p class="help">${esc(tr('Antes de cada postulación podrás elegir exactamente qué ajustes compartir. No incluyas diagnósticos ni información médica.','Before each application you can choose exactly which accommodations to share. Do not include diagnoses or medical information.'))}</p><div class="actions"><button>${esc(tr('Guardar mis ajustes','Save my accommodations'))}</button></div></div></form>${glossaryHtml()}`;
   }else if(view==='jobs'||view==='company'){
-   $('#content').innerHTML=(view==='jobs'?hero():heading('Espacio empresarial','Mis vacantes','Gestiona tus publicaciones y consulta sus candidaturas.'))+(view==='company'?'<div class="actions"><a class="button-link" href="#publish">＋ Publicar una vacante</a><a class="text" href="#applications">Ver candidaturas recibidas →</a></div>':'')+`<div class="search"><label class="field"><span class="sr-only">Buscar por cargo, empresa, ciudad o competencia</span><input id="search" type="search" placeholder="¿Qué te gustaría hacer? Cargo o habilidad"></label><label class="field"><span class="sr-only">Modalidad</span><select id="mode"><option>Todas</option><option>Remoto</option><option>Híbrido</option><option>Presencial</option></select></label><button id="search-button" type="button">Buscar oportunidades</button></div><div class="filters"><span class="filter-label">Filtrar por</span>${['Todas las vacantes','Horarios flexibles','Comunicación escrita'].map(s=>`<button type="button" class="filter" data-condition="${s}" aria-pressed="${conditionFilter===s}">${s}</button>`).join('')}<label class="filter"><input id="saved-only" type="checkbox"> ☆ Guardadas</label></div><div class="results-layout"><section aria-label="Resultados"><div class="section-line"><h2>${view==='company'?'Mis publicaciones':'Oportunidades para ti'} <span id="result-count"></span></h2><small>Ordenadas por afinidad con tu perfil</small></div><div id="results" class="cards"></div></section><div class="rail"><section class="rail-card purple"><span class="tiny-label">Tú tienes el control</span><h3>Un perfil que habla de tus habilidades.</h3><p>Añade tus competencias para encontrar coincidencias más útiles.</p><div class="tags">${(me.profile?.skills||'Tus habilidades').split(',').slice(0,3).map(s=>`<span class="tag">${esc(s.trim())}</span>`).join('')}</div><a class="text" href="#profile">Editar mi perfil →</a></section><section class="rail-card"><span class="eyebrow">Diseñado para incluir</span><h3>Una búsqueda a tu manera</h3><ul><li>Recomendaciones explicadas</li><li>Ajustes bajo tu control</li><li>Canal de revisión humana</li></ul><a class="text" href="#adjustments">Configurar mis ajustes →</a></section><p class="help">Las coincidencias orientan tu búsqueda; nunca deciden una contratación.</p></div></div>`;
-   const list=()=>{
-    const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const query=normalize($('#search').value);const mode=$('#mode').value;
-    const skills=(me.profile?.skills||'').split(',').map(normalize).map(s=>s.trim()).filter(Boolean);
-    const matching=j=>j.skills.split(',').map(s=>s.trim()).filter(s=>skills.includes(normalize(s)));
-    const filtered=jobs.filter(j=>(conditionFilter==='Todas las vacantes'||normalize(j.conditions).includes(normalize(conditionFilter)))&&(view!=='company'||j.ownerId===me.id)&&(!$('#saved-only').checked||saved.includes(j.id))&&(j.active||j.ownerId===me.id)&&normalize([j.title,j.company,j.skills,j.city].join(' ')).includes(query)&&(mode==='Todas'||j.mode===mode)).sort((a,b)=>matching(b).length-matching(a).length);
+   $('#content').innerHTML=(view==='jobs'?hero():heading(tr('Espacio empresarial','Company workspace'),tr('Mis vacantes','My jobs'),tr('Gestiona tus publicaciones y consulta sus candidaturas.','Manage your job postings and review their applications.')))+(view==='company'?`<div class="actions"><a class="button-link" href="#publish"><span aria-hidden="true">＋</span> ${esc(tr('Publicar una vacante','Post a job'))}</a><a class="text" href="#applications">${esc(tr('Ver candidaturas recibidas','View received applications'))} <span aria-hidden="true">→</span></a></div>`:'')+`<div class="search"><label class="field"><span class="sr-only">${esc(tr('Buscar por cargo, empresa, ciudad o competencia','Search by role, company, city, or skill'))}</span><input id="search" type="search" data-dictate="true" placeholder="${esc(tr('¿Qué te gustaría hacer? Cargo o habilidad','What would you like to do? Role or skill'))}"></label><label class="field"><span class="sr-only">${esc(tr('Modalidad','Work mode'))}</span><select id="mode"><option value="Todas">${esc(modeLabel('Todas'))}</option><option value="Remoto">${esc(modeLabel('Remoto'))}</option><option value="Híbrido">${esc(modeLabel('Híbrido'))}</option><option value="Presencial">${esc(modeLabel('Presencial'))}</option></select></label><button id="search-button" type="button">${esc(tr('Buscar oportunidades','Search opportunities'))}</button></div><div class="filters"><span class="filter-label">${esc(tr('Filtrar por','Filter by'))}</span>${CONDITION_FILTERS.map(s=>`<button type="button" class="filter" data-condition="${esc(s)}" aria-pressed="${conditionFilter===s}">${esc(s==='Todas las vacantes'?tr('Todas las vacantes','All jobs'):adjLabel(s))}</button>`).join('')}<label class="filter"><span class="sr-only">${esc(tr('Más condiciones de accesibilidad','More accessibility conditions'))}</span><select id="condition-select" aria-label="${esc(tr('Filtrar por condición de accesibilidad','Filter by accessibility condition'))}"><option value="Todas las vacantes">${esc(tr('Más condiciones accesibles…','More accessible conditions…'))}</option>${ADJUSTMENT_GROUPS.map(([group,items])=>`<optgroup label="${esc(adjGroupLabel(group))}">${items.map(([n])=>`<option value="${esc(n)}" ${conditionFilter===n?'selected':''}>${esc(adjLabel(n))}</option>`).join('')}</optgroup>`).join('')}</select></label><label class="filter"><input id="saved-only" type="checkbox"> <span aria-hidden="true">☆</span> ${esc(tr('Guardadas','Saved'))}</label></div><p id="jobs-live-count" class="sr-only" role="status" aria-live="polite"></p><div class="results-layout"><section aria-label="${esc(tr('Resultados','Results'))}"><div class="section-line"><h2>${esc(view==='company'?tr('Mis publicaciones','My postings'):tr('Oportunidades para ti','Opportunities for you'))} <span id="result-count"></span></h2><small>${esc(tr('Ordenadas por afinidad con tu perfil','Sorted by match with your profile'))}</small></div><div id="results" class="cards"></div>${glossaryHtml()}</section><div class="rail"><section class="rail-card purple"><span class="tiny-label">${esc(tr('Tú tienes el control','You are in control'))}</span><h3>${esc(tr('Un perfil que habla de tus habilidades.','A profile that highlights your skills.'))}</h3><p>${esc(tr('Añade tus competencias para encontrar coincidencias más útiles.','Add your skills to discover more relevant matches.'))}</p><div class="tags">${(me.profile?.skills||tr('Tus habilidades','Your skills')).split(',').slice(0,3).map(s=>`<span class="tag">${esc(s.trim())}</span>`).join('')}</div><a class="text" href="#profile">${esc(tr('Editar mi perfil','Edit my profile'))} <span aria-hidden="true">→</span></a></section><section class="rail-card"><span class="eyebrow">${esc(tr('Diseñado para incluir','Designed for inclusion'))}</span><h3>${esc(tr('Una búsqueda a tu manera','A search, your way'))}</h3><ul><li>${esc(tr('Recomendaciones explicadas','Explained recommendations'))}</li><li>${esc(tr('Ajustes bajo tu control','Accommodations under your control'))}</li><li>${esc(tr('Canal de revisión humana','Human review channel'))}</li></ul><a class="text" href="#adjustments">${esc(tr('Configurar mis ajustes','Configure my accommodations'))} <span aria-hidden="true">→</span></a></section><p class="help">${esc(tr('Las coincidencias orientan tu búsqueda; nunca deciden una contratación.','Matches guide your search; they never make hiring decisions.'))}</p></div></div>`;
+   const list=(announce=false)=>{
+    const query=normText($('#search').value);const mode=$('#mode').value;
+    const skills=(me.profile?.skills||'').split(',').map(normText).filter(Boolean);
+    const matching=j=>j.skills.split(',').map(s=>s.trim()).filter(s=>skills.includes(normText(s)));
+    const filtered=jobs.filter(j=>(conditionFilter==='Todas las vacantes'||normText(j.conditions).includes(normText(conditionFilter)))&&(view!=='company'||j.ownerId===me.id)&&(!$('#saved-only').checked||saved.includes(j.id))&&(j.active||j.ownerId===me.id)&&normText([j.title,j.company,j.skills,j.city].join(' ')).includes(query)&&(mode==='Todas'||j.mode===mode)).sort((a,b)=>matching(b).length-matching(a).length);
     $('#result-count').textContent='('+filtered.length+')';
-    $('#results').innerHTML=filtered.map((j,i)=>`<article class="job"><div class="job-top"><span class="company-icon" aria-hidden="true">${esc(j.company.charAt(0).toLowerCase())}</span><div><div class="company-name">${esc(j.company)}</div><div class="company-category">${j.active?'Oportunidad laboral':'Vacante retirada'}</div></div>${me.role==='candidate'?`<button class="saved" data-save="${esc(j.id)}" aria-label="${saved.includes(j.id)?'Quitar de guardadas':'Guardar'} ${esc(j.title)}" aria-pressed="${saved.includes(j.id)}">${saved.includes(j.id)?'★':'☆'}</button>`:''}</div><h2>${esc(j.title)}</h2><div class="job-meta"><span>⌖ ${esc(j.city)} · ${esc(j.mode)}</span></div><div class="tags">${j.conditions.split(',').slice(0,2).map(s=>`<span class="tag">${esc(s.trim())}</span>`).join('')}<span class="tag purple">${esc(j.skills.split(',')[0])}</span></div><div class="reason"><b>✧ Por qué aparece para ti</b><br>${matching(j).length?'Comparte '+matching(j).length+' competencias: '+esc(matching(j).join(', '))+'.':'Puedes explorarla; aún no hay competencias coincidentes en tu perfil.'}</div><div class="job-actions"><span>${esc(j.salary)}</span><button type="button" data-detail="${esc(j.id)}">Ver oportunidad ↗</button></div>${j.ownerId===me.id&&j.active&&view==='company'?`<details class="job-management"><summary>Gestionar esta vacante</summary><button class="secondary" data-retire="${esc(j.id)}">Retirar vacante</button><form data-action="edit-job" data-id="${esc(j.id)}">${['title','city','mode','salary','functions','skills','environment','conditions'].map(k=>area(k,({title:'Puesto',city:'Ciudad',mode:'Modalidad: Remoto, Híbrido o Presencial',salary:'Salario',functions:'Funciones',skills:'Competencias',environment:'Entorno',conditions:'Ajustes'})[k],j[k])).join('')}<div class="actions"><button>Guardar cambios</button></div></form></details>`:''}</article>`).join('')||'<div class="empty"><h3>Aún no hay oportunidades con estos criterios</h3><p>Prueba otra búsqueda o vuelve cuando las empresas publiquen nuevas vacantes.</p></div>';
+    const summaryText=isEn()
+     ?`Showing ${filtered.length} ${filtered.length===1?'opportunity':'opportunities'}${conditionFilter!=='Todas las vacantes'?' with '+adjLabel(conditionFilter):''}${mode!=='Todas'?' in '+modeLabel(mode)+' mode':''}.`
+     :`Mostrando ${filtered.length} ${filtered.length===1?'oportunidad':'oportunidades'}${conditionFilter!=='Todas las vacantes'?' con '+conditionFilter:''}${mode!=='Todas'?' en modalidad '+mode:''}.`;
+    $('#jobs-live-count').textContent=summaryText;
+    if(announce)say(summaryText);
+    const editLabels={title:tr('Puesto','Role'),city:tr('Ciudad','City'),mode:tr('Modalidad: Remoto, Híbrido o Presencial','Work mode: Remoto, Híbrido, or Presencial'),salary:tr('Salario','Salary'),functions:tr('Funciones','Essential duties'),skills:tr('Competencias','Skills'),environment:tr('Entorno','Work environment')};
+    $('#results').innerHTML=filtered.map(j=>`<article class="job"><div class="job-top"><span class="company-icon" aria-hidden="true">${esc(j.company.charAt(0).toLowerCase())}</span><div><div class="company-name">${esc(j.company)}</div><div class="company-category">${esc(j.active?tr('Oportunidad laboral','Job opportunity'):tr('Vacante retirada','Closed job'))}</div></div>${me.role==='candidate'?`<button class="saved" data-save="${esc(j.id)}" aria-label="${esc(saved.includes(j.id)?tr('Quitar de guardadas','Remove from saved'):tr('Guardar','Save'))} ${esc(j.title)}" aria-pressed="${saved.includes(j.id)}"><span aria-hidden="true">${saved.includes(j.id)?'★':'☆'}</span></button>`:''}</div><h2>${esc(j.title)}</h2><div class="job-meta"><span><span aria-hidden="true">⌖</span> ${esc(j.city)} · ${esc(modeLabel(j.mode))}</span></div><div class="tags">${j.conditions.split(',').slice(0,2).map(s=>`<span class="tag">${esc(adjLabel(s.trim()))}</span>`).join('')}<span class="tag purple">${esc(j.skills.split(',')[0])}</span>${j.mediaLink?`<span class="tag">${esc(tr('Video LSEC / accesible','Sign language / accessible video'))}</span>`:''}</div><div class="reason"><b><span aria-hidden="true">✧</span> ${esc(tr('Por qué aparece para ti','Why this appears for you'))}</b><br>${matching(j).length?esc(tr('Comparte '+matching(j).length+' competencias: ','Matches '+matching(j).length+' skills: ')+matching(j).join(', ')+'.'):esc(tr('Puedes explorarla; aún no hay competencias coincidentes en tu perfil.','You can explore it; no matching skills are in your profile yet.'))}</div><div class="job-actions"><span>${esc(j.salary)}</span><button type="button" data-detail="${esc(j.id)}">${esc(tr('Ver oportunidad','View opportunity'))} <span aria-hidden="true">↗</span></button></div>${j.ownerId===me.id&&j.active&&view==='company'?`<details class="job-management"><summary>${esc(tr('Gestionar esta vacante','Manage this job'))}</summary><button type="button" class="secondary" data-retire="${esc(j.id)}">${esc(tr('Retirar vacante','Close job'))}</button><form data-action="edit-job" data-id="${esc(j.id)}">${['title','city','mode','salary','functions','skills','environment'].map(k=>area(k,editLabels[k],j[k])).join('')}${conditionsFields(j.conditions)}${area('mediaLink',tr('Enlace a video LSEC / accesible (opcional, HTTP/HTTPS)','Link to sign language / accessible video (optional, HTTP/HTTPS)'),j.mediaLink||'',false)}${area('mediaTranscript',tr('Transcripción del video (opcional)','Video transcript (optional)'),j.mediaTranscript||'',false)}<div class="actions"><button>${esc(tr('Guardar cambios','Save changes'))}</button></div></form></details>`:''}</article>`).join('')||`<div class="empty"><h3>${esc(tr('Aún no hay oportunidades con estos criterios','No opportunities match these filters yet'))}</h3><p>${esc(tr('Prueba otra búsqueda o vuelve cuando las empresas publiquen nuevas vacantes.','Try another search or check back when companies post new jobs.'))}</p></div>`;
     document.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>openOpportunity(b.dataset.detail));
-    document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{try{await api('saved','POST',{jobId:b.dataset.save});saved=await api('saved');list();const target=[...document.querySelectorAll('[data-save]')].find(el=>el.dataset.save===b.dataset.save);(target||$('#saved-only')).focus();say('Guardadas actualizadas.')}catch(e){say(e.message)}});
-    document.querySelectorAll('[data-retire]').forEach(b=>b.onclick=async()=>{if(confirm('¿Retirar esta vacante?'))try{await api('jobs/'+b.dataset.retire,'DELETE',{});await render();say('Vacante retirada.')}catch(e){say(e.message)}});bindForms();
-   };document.querySelectorAll('[data-condition]').forEach(b=>b.onclick=()=>{conditionFilter=b.dataset.condition;document.querySelectorAll('[data-condition]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));list()});$('#search').oninput=list;$('#mode').onchange=list;$('#saved-only').onchange=list;$('#search-button').onclick=()=>{list();say('Búsqueda actualizada.')};list();return;
+    document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{try{await api('saved','POST',{jobId:b.dataset.save});saved=await api('saved');list();const target=[...document.querySelectorAll('[data-save]')].find(el=>el.dataset.save===b.dataset.save);(target||$('#saved-only')).focus();say(saved.includes(b.dataset.save)?tr('Vacante guardada.','Job saved.'):tr('Vacante quitada de guardadas.','Job removed from saved.'))}catch(e){say(e.message)}});
+    document.querySelectorAll('[data-retire]').forEach(b=>b.onclick=async()=>{if(await askConfirm({title:tr('Retirar vacante','Close job'),message:tr('La vacante dejará de mostrarse para nuevas postulaciones. Se conservarán las candidaturas ya recibidas.','This job will stop accepting new applications. Existing applications will be preserved.'),confirmLabel:tr('Sí, retirar vacante','Yes, close job'),cancelLabel:tr('Cancelar','Cancel')}))try{await api('jobs/'+b.dataset.retire,'DELETE',{});await render();say(tr('Vacante retirada.','Job closed.'))}catch(e){say(e.message)}});bindForms();
+   };
+   document.querySelectorAll('[data-condition]').forEach(b=>b.onclick=()=>{conditionFilter=b.dataset.condition;document.querySelectorAll('[data-condition]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));$('#condition-select').value=ADJUSTMENT_CATALOG.some(([n])=>n===conditionFilter)?conditionFilter:'Todas las vacantes';list(true)});
+   $('#condition-select').onchange=e=>{conditionFilter=e.target.value;document.querySelectorAll('[data-condition]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.condition===conditionFilter)));list(true)};
+   $('#search').oninput=()=>list();$('#mode').onchange=()=>list(true);$('#saved-only').onchange=()=>list(true);$('#search-button').onclick=()=>list(true);list();DictationTool.attach($('#content'));return;
   }else if(view==='messages'){
-   applications=await api('applications');messages=await api('messages');
-   $('#content').innerHTML=heading('Conversaciones accesibles','Mensajes','Conversa por escrito con el otro participante de cada postulación.')+(applications.length?`<section class="panel"><label class="field">Seleccionar conversación<select id="conversation">${applications.map(a=>`<option value="${esc(a.id)}" ${selectedConversation===a.id?'selected':''}>${esc(jobs.find(j=>j.id===a.jobId)?.title||'Vacante retirada')} · ${esc(a.candidateName)}</option>`).join('')}</select></label><div id="conversation-content"></div></section>`:'<div class="empty"><h2>Todavía no hay conversaciones</h2><p>Se habilitan cuando existe una postulación.</p><a href="#applications">Ver postulaciones →</a></div>');
-   if(applications.length){const show=()=>{const id=$('#conversation').value;selectedConversation=id;$('#conversation-content').innerHTML='<h2>Conversación</h2>'+messages.filter(m=>m.applicationId===id).map(m=>`<div class="message"><strong>${esc(m.fromName)}</strong><p>${esc(m.body)}</p><small>${esc(new Date(m.createdAt).toLocaleString('es'))}</small></div>`).join('')+`<form data-action="message" data-id="${esc(id)}">${area('body','Tu mensaje')}<div class="actions"><button>Enviar mensaje</button><button type="button" class="secondary" id="refresh-messages">Actualizar conversación</button></div></form>`;bindForms();$('#refresh-messages').onclick=async()=>{try{const input=$('#conversation-content textarea');if(input)input.dispatchEvent(new Event('input',{bubbles:true}));messages=await api('messages');show();say('Conversación actualizada sin descartar el borrador.')}catch(e){say(e.message)}}};$('#conversation').onchange=show;show()}
+   applications=await api('applications');
+   $('#content').innerHTML=heading(tr('Conversaciones accesibles','Accessible conversations'),tr('Mensajes','Messages'),tr('Conversa por escrito, usa respuestas rápidas o apóyate en el comunicador Texto a Voz.','Communicate in writing, use quick replies, or use the Text-to-Speech communicator.'))+(applications.length?`<section class="panel"><label class="field">${esc(tr('Seleccionar conversación','Select conversation'))}<select id="conversation">${applications.map(a=>{const u=MessageAlerts.unreadCount(me.id,messages,a.id);return `<option value="${esc(a.id)}" ${selectedConversation===a.id?'selected':''}>${esc(jobs.find(j=>j.id===a.jobId)?.title||tr('Vacante retirada','Closed job'))} · ${esc(a.candidateName)}${u?` (${u} ${u===1?tr('nuevo','new'):tr('nuevos','new')})`:''}</option>`}).join('')}</select></label><div id="conversation-content"></div></section>`:`<div class="empty"><h2>${esc(tr('Todavía no hay conversaciones','No conversations yet'))}</h2><p>${esc(tr('Se habilitan cuando existe una postulación.','Conversations become available once an application exists.'))}</p><a href="#applications">${esc(tr('Ver postulaciones','View applications'))} <span aria-hidden="true">→</span></a></div>`);
+   if(applications.length){
+    const show=()=>{
+     const id=$('#conversation').value;selectedConversation=id;
+     const appObj=applications.find(a=>a.id===id);
+     MessageAlerts.markSeen(me.id,id,messages);syncNavigation();
+     document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+     const thread=messages.filter(m=>m.applicationId===id);
+     const replies=getQuickReplies(me.role);
+     $('#conversation-content').innerHTML=`<div class="section-line"><h2>${esc(tr('Conversación','Conversation'))}</h2><div class="speech-controls"><button type="button" class="secondary" id="read-conversation"><span aria-hidden="true">🔊</span> ${esc(tr('Escuchar conversación','Listen to conversation'))}</button><button type="button" class="secondary" id="stop-conversation-speech">${esc(tr('Detener voz','Stop speech'))}</button></div></div>`
+      +(appObj?.sharedCommunicationChannel?`<div class="channel-callout"><strong>${esc(tr('Canal de entrevista preferido compartido:','Shared preferred interview channel:'))}</strong> ${esc(channelLabel(appObj.sharedCommunicationChannel))}</div>`:'')
+      +(thread.map(m=>`<div class="message"><strong>${esc(m.fromName)}</strong><p>${esc(m.body)}</p><small>${esc(new Date(m.createdAt).toLocaleString(isEn()?'en':'es'))}</small></div>`).join('')||`<p class="help">${esc(tr('Aún no hay mensajes en esta conversación.','No messages in this conversation yet.'))}</p>`)
+      +`<div class="quick-replies" role="group" aria-label="${esc(tr('Respuestas rápidas','Quick replies'))}">${replies.map(([label],i)=>`<button type="button" class="secondary quick-reply-btn" data-quick-reply="${i}">${esc(label)}</button>`).join('')}</div>`
+      +`<form data-action="message" data-id="${esc(id)}">${area('body',tr('Tu mensaje','Your message'),'',true,true)}<div class="actions"><button>${esc(tr('Enviar mensaje','Send message'))}</button><button type="button" class="secondary" id="open-aac-message"><span aria-hidden="true">💬</span> ${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button type="button" class="secondary" id="refresh-messages">${esc(tr('Actualizar conversación','Refresh conversation'))}</button></div></form>`;
+     bindForms();DictationTool.attach($('#conversation-content'));
+     $('#conversation-content').querySelectorAll('[data-quick-reply]').forEach(btn=>btn.onclick=()=>{
+      const ta=$('#conversation-content textarea[name="body"]');if(!ta)return;
+      const text=replies[Number(btn.dataset.quickReply)][1];
+      ta.value=ta.value.trim()?ta.value.trim()+'\n'+text:text;
+      ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();say(tr('Respuesta rápida insertada. Puedes editarla antes de enviar.','Quick reply inserted. You can edit it before sending.'));
+     });
+     $('#open-aac-message').onclick=()=>openAacDialog($('#conversation-content textarea[name="body"]'));
+     $('#read-conversation').onclick=()=>SpeechTool.speak(thread.length?thread.map(m=>tr(`Mensaje de ${m.fromName}: ${m.body}`,`Message from ${m.fromName}: ${m.body}`)).join('. '):tr('No hay mensajes en esta conversación.','There are no messages in this conversation.'));
+     $('#stop-conversation-speech').onclick=()=>{SpeechTool.stop();say(tr('Lectura detenida.','Speech stopped.'))};
+     $('#refresh-messages').onclick=async()=>{try{const input=$('#conversation-content textarea');if(input)input.dispatchEvent(new Event('input',{bubbles:true}));messages=await api('messages');show();say(tr('Conversación actualizada sin descartar el borrador.','Conversation refreshed without discarding your draft.'))}catch(e){say(e.message)}};
+    };
+    $('#conversation').onchange=show;show();
+   }
   }else if(view==='applications'){
-   applications=await api('applications');messages=await api('messages');
-   $('#content').innerHTML=heading(view==='messages'?'Conversaciones accesibles':'Tu siguiente paso',view==='messages'?'Conecta por escrito.':'Cada oportunidad, en un lugar.','Consulta tus postulaciones y conversa con el otro participante dentro del portal.')+ (applications.map(a=>`<article class="list-record"><h2>${esc(jobs.find(j=>j.id===a.jobId)?.title||'Vacante retirada')}</h2><p>${esc(a.candidateName)} · Estado: ${esc(({submitted:'Registrada',reviewing:'En revisión',accepted:'Aceptada',rejected:'No seleccionada',withdrawn:'Retirada'})[a.status])}</p>${me.role==='company'?`<details><summary>Perfil compartido en la postulación</summary><p>${esc(Object.values(a.profile||{}).join('\n'))}</p><p>Ajustes autorizados: ${esc(a.sharedAdjustments||'Ninguno')}</p></details>`:''}${a.status!=='withdrawn'?`<form data-action="app-status" data-id="${esc(a.id)}"><label>Cambiar estado<select name="status">${(me.role==='candidate'?[['withdrawn','Retirar postulación']]:[['reviewing','En revisión'],['accepted','Aceptar'],['rejected','No seleccionada']]).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label><button>Confirmar cambio</button></form>`:''}<div class="actions"><a class="text" href="#messages" data-conversation="${esc(a.id)}">Abrir conversación →</a></div></article>`).join('')||'<p>No hay postulaciones.</p>');
+   applications=await api('applications');
+   $('#content').innerHTML=heading(tr('Tu siguiente paso','Your next step'),tr('Cada oportunidad, en un lugar.','Every opportunity, in one place.'),tr('Consulta tus postulaciones, sus estados claros y conversa por escrito dentro del portal.','Track your applications, their clear statuses, and communicate in writing inside the portal.'))+(applications.map(a=>{const unread=MessageAlerts.unreadCount(me.id,messages,a.id);return `<article class="list-record"><h2>${esc(jobs.find(j=>j.id===a.jobId)?.title||tr('Vacante retirada','Closed job'))}</h2><p>${esc(a.candidateName)} · ${statusBadgeHtml(a.status)}</p>${a.sharedCommunicationChannel?`<div class="channel-callout"><strong>${esc(tr('Canal de entrevista preferido:','Preferred interview channel:'))}</strong> ${esc(channelLabel(a.sharedCommunicationChannel))}</div>`:''}${me.role==='company'?`<details><summary>${esc(tr('Perfil compartido en la postulación','Profile shared in application'))}</summary><p>${esc(Object.values(a.profile||{}).filter(v=>typeof v==='string'&&v).join('\n'))}</p><p>${esc(tr('Ajustes autorizados:','Authorized accommodations:'))} ${esc(a.sharedAdjustments||tr('Ninguno','None'))}</p></details>`:''}${a.status!=='withdrawn'?`<form data-action="app-status" data-id="${esc(a.id)}"><label>${esc(tr('Cambiar estado','Change status'))}<select name="status">${(me.role==='candidate'?[['withdrawn',tr('Retirar postulación','Withdraw application')]]:[['reviewing',tr('En revisión','In review')],['accepted',tr('Aceptar','Accept')],['rejected',tr('No seleccionada','Not selected')]]).map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select></label><button>${esc(tr('Confirmar cambio','Confirm change'))}</button></form>`:''}<div class="actions"><a class="text" href="#messages" data-conversation="${esc(a.id)}">${esc(tr('Abrir conversación','Open conversation'))}${unread?` (${unread} ${unread===1?tr('nuevo','new'):tr('nuevos','new')})`:''} <span aria-hidden="true">→</span></a></div></article>`}).join('')||`<p>${esc(tr('No hay postulaciones.','No applications yet.'))}</p>`);
   }else{
-   const reviews=await api('reviews');$('#content').innerHTML=`<h1>Ayuda y revisión humana</h1><p>La solicitud llega a la bandeja del revisor de esta instalación. La respuesta depende de que el operador tenga personal asignado; no hay respuesta automática ni correo.</p><form class="panel" data-action="review">${area('body','Solicitud, apelación o barrera encontrada')}<button>Enviar solicitud</button></form>`+reviews.map(r=>`<article class="list-record"><h2>${esc(r.status==='pending'?'Pendiente':'Resuelta')}</h2><p>Referencia: ${esc(r.id)}\n${esc(r.body)}</p><p>${esc(r.resolution)}</p>${me.role==='reviewer'&&r.status==='pending'?`<form data-action="resolve" data-id="${esc(r.id)}">${area('resolution','Respuesta del revisor')}<button>Resolver</button></form>`:''}</article>`).join('');
-  }bindForms();
+   const reviews=await api('reviews');$('#content').innerHTML=`<h1>${esc(tr('Ayuda y revisión humana','Help & human review'))}</h1><p>${esc(tr('La solicitud llega a la bandeja del revisor de esta instalación. La respuesta depende de que el operador tenga personal asignado; no hay respuesta automática ni correo.','Your request goes to the reviewer queue on this instance. Response depends on assigned human staff; there is no automated reply or email.'))}</p><form class="panel" data-action="review">${area('body',tr('Solicitud, apelación o barrera encontrada','Request, appeal, or accessibility barrier found'),'',true,true)}<button>${esc(tr('Enviar solicitud','Submit request'))}</button></form>`+reviews.map(r=>`<article class="list-record"><h2>${esc(r.status==='pending'?tr('Pendiente','Pending'):tr('Resuelta','Resolved'))}</h2><p>${esc(tr('Referencia:','Reference:'))} ${esc(r.id)}\n${esc(r.body)}</p><p>${esc(r.resolution)}</p>${me.role==='reviewer'&&r.status==='pending'?`<form data-action="resolve" data-id="${esc(r.id)}">${area('resolution',tr('Respuesta del revisor','Reviewer response'),'',true,true)}<button>${esc(tr('Resolver','Resolve'))}</button></form>`:''}</article>`).join('')+glossaryHtml();
+  }
+  bindForms();DictationTool.attach($('#content'));
  }catch(e){say(e.message)}
 }
+let opportunityTrigger=null;
 function openOpportunity(id){
  const j=jobs.find(j=>j.id===id);if(!j)return;
- $('#opportunity-content').innerHTML=`<span class="eyebrow">${esc(j.company)}</span><h2 id="opportunity-title" tabindex="-1">${esc(j.title)}</h2><p>${esc(j.city)} · ${esc(j.mode)}<br>${esc(j.salary)}</p><h3>Funciones esenciales</h3><p>${esc(j.functions)}</p><h3>Entorno de trabajo</h3><p>${esc(j.environment)}</p><h3>Competencias del puesto</h3><p>${esc(j.skills)}</p><h3>Ajustes disponibles</h3><p>${esc(j.conditions)}</p><p class="notice">La afinidad compara competencias; no decide una contratación ni utiliza información médica.</p>${me?.role==='candidate'&&j.active?`<form data-action="apply" data-id="${esc(j.id)}"><h3>Antes de postular</h3><p>Se compartirá una copia de tu perfil profesional. Tus ajustes solo se incluirán si lo autorizas.</p><label><input name="share" type="checkbox"> Autorizo compartir mis ajustes privados</label><details><summary>Revisar los ajustes que se compartirían</summary><p>${esc(me.profile?.adjustments||'No hay ajustes guardados.')}</p></details><div class="actions"><button>Confirmar postulación</button></div></form>`:!me?'<div class="actions"><a class="button-link" href="#login">Iniciar sesión para postular</a><a class="text" href="#register">Crear mi cuenta</a></div>':''}`;
- $('#opportunity').showModal();$('#opportunity-title').focus();bindForms();
+ opportunityTrigger=document.activeElement;
+ const shareable=(Array.isArray(me?.profile?.adjustmentItems)?me.profile.adjustmentItems:[]).filter(a=>a.visibility==='application');
+ const customAdjustment=(me?.profile?.adjustments||'').trim();
+ const commChannel=(me?.profile?.communicationChannel||'').trim();
+ const adjustmentsBlock=shareable.length||customAdjustment||commChannel
+  ?`<fieldset class="apply-adjustments"><legend>${esc(tr('Elige qué ajustes o preferencias de comunicación compartir','Choose which accommodations or communication preferences to share'))}</legend>${commChannel?`<label><input type="checkbox" name="shareChannel"><span><strong>${esc(tr('Compartir mi canal preferido de entrevista','Share my preferred interview channel'))}</strong><small>${esc(channelLabel(commChannel))}</small></span></label>`:''}${shareable.map(a=>`<label><input type="checkbox" name="shareItem" value="${esc(a.name)}"><span><strong>${esc(adjLabel(a.name))}</strong>${a.notes?`<small>${esc(a.notes)}</small>`:''}</span></label>`).join('')}${customAdjustment?`<label><input type="checkbox" name="shareCustom"><span><strong>${esc(tr('Compartir mi ajuste personalizado','Share my custom accommodation'))}</strong><small>${esc(customAdjustment)}</small></span></label>`:''}</fieldset>`
+  :`<p class="help">${esc(tr('No tienes ajustes marcados para compartir. Tus ajustes privados permanecerán ocultos.','You have no accommodations marked for sharing. Your private accommodations will remain hidden.'))} <a href="#adjustments" id="opportunity-adjustments-link">${esc(tr('Configurar mis ajustes','Configure my accommodations'))}</a></p>`;
+ const mediaBlock=j.mediaLink||j.mediaTranscript?`<h3>${esc(tr('Video en Lengua de Señas / Explicación accesible','Sign language video / Accessible explanation'))}</h3>${j.mediaLink?`<p><a href="${esc(j.mediaLink)}" target="_blank" rel="noopener noreferrer">${esc(tr('Abrir video accesible de la vacante','Open accessible job video'))} <span aria-hidden="true">↗</span></a></p>`:''}${j.mediaTranscript?`<details open><summary>${esc(tr('Transcripción / lectura clara','Transcript / plain-language summary'))}</summary><p style="white-space:pre-wrap">${esc(j.mediaTranscript)}</p></details>`:''}`:'';
+ $('#opportunity-content').innerHTML=`<div class="opportunity-header"><div><span class="eyebrow">${esc(j.company)}</span><h2 id="opportunity-title" tabindex="-1">${esc(j.title)}</h2></div><button type="button" class="dialog-close secondary" data-close-opportunity aria-label="${esc(tr('Cerrar detalle de oportunidad','Close job details'))}"><span aria-hidden="true">✕</span></button></div><div class="speech-controls"><button type="button" class="secondary" id="read-opportunity"><span aria-hidden="true">🔊</span> ${esc(tr('Escuchar esta vacante','Listen to this job'))}</button><button type="button" class="secondary" id="stop-opportunity-speech">${esc(tr('Detener voz','Stop speech'))}</button></div><p>${esc(j.city)} · ${esc(modeLabel(j.mode))}<br>${esc(j.salary)}</p><h3>${esc(tr('Funciones esenciales','Essential duties'))}</h3><p>${esc(j.functions)}</p><h3>${esc(tr('Entorno de trabajo','Work environment'))}</h3><p>${esc(j.environment)}</p><h3>${esc(tr('Competencias del puesto','Required skills'))}</h3><p>${esc(j.skills)}</p><h3>${esc(tr('Ajustes disponibles','Available accommodations'))}</h3><p>${esc(j.conditions.split(',').map(s=>adjLabel(s.trim())).join(', '))}</p>${mediaBlock}<p class="notice">${esc(tr('La afinidad compara competencias; no decide una contratación ni utiliza información médica.','Match compares skills; it does not make hiring decisions or use medical information.'))}</p>${me?.role==='candidate'&&j.active?`<form data-action="apply" data-id="${esc(j.id)}"><h3>${esc(tr('Antes de postular','Before applying'))}</h3><p>${esc(tr('Se compartirá una copia de tu perfil profesional. Tus ajustes y canal preferido solo se incluirán si los seleccionas.','A copy of your professional profile will be shared. Your accommodations and preferred channel are only included if you select them.'))}</p>${adjustmentsBlock}<div class="actions"><button>${esc(tr('Confirmar postulación','Confirm application'))}</button></div></form>`:!me?`<div class="actions"><a class="button-link" href="#login">${esc(tr('Iniciar sesión para postular','Sign in to apply'))}</a><a class="text" href="#register">${esc(tr('Crear mi cuenta','Create my account'))}</a></div>`:''}`;
+ $('#opportunity').showModal();$('#opportunity-title').focus();
+ $('#opportunity [data-close-opportunity]')?.addEventListener('click',()=>$('#opportunity').close());
+ $('#opportunity-adjustments-link')?.addEventListener('click',()=>$('#opportunity').close());
+ $('#read-opportunity')?.addEventListener('click',()=>SpeechTool.speak(isEn()
+  ?`Opportunity: ${j.title} at ${j.company}. Location: ${j.city}, ${modeLabel(j.mode)} mode. Salary: ${j.salary}. Essential duties: ${j.functions}. Work environment: ${j.environment}. Skills: ${j.skills}. Available accommodations: ${j.conditions}.`
+  :`Oportunidad: ${j.title} en ${j.company}. Ubicación: ${j.city}, modalidad ${j.mode}. Salario: ${j.salary}. Funciones esenciales: ${j.functions}. Entorno de trabajo: ${j.environment}. Competencias: ${j.skills}. Ajustes disponibles: ${j.conditions}.`));
+ $('#stop-opportunity-speech')?.addEventListener('click',()=>{SpeechTool.stop();say(tr('Lectura detenida.','Speech stopped.'))});
+ bindForms();
 }
 $('#close-opportunity').onclick=()=>$('#opportunity').close();
+$('#opportunity').addEventListener('close',()=>{SpeechTool.stop();if(opportunityTrigger&&opportunityTrigger.isConnected)opportunityTrigger.focus();opportunityTrigger=null});
 const handlers={
- async login(f){await api('login','POST',formData(f));me=await api('me');history.pushState(null,'','#dashboard');await navigate();say('Sesión iniciada.')},
- async register(f){await api('register','POST',formData(f));me=await api('me');history.pushState(null,'','#dashboard');await navigate();say('Cuenta creada.')},
- async profile(f){await api('profile','PUT',{...me.profile,...formData(f)});me=await api('me');f.querySelector('.form-feedback')?.remove();const feedback=document.createElement('p');feedback.className='form-feedback';feedback.setAttribute('role','status');feedback.textContent='Perfil guardado en el servidor.';f.append(feedback);say('Perfil guardado en el servidor.')},
- async job(f){await api('jobs','POST',formData(f));history.pushState(null,'','#company');await navigate();say('Vacante publicada.')},
- async 'edit-job'(f){await api('jobs/'+f.dataset.id,'PUT',formData(f));await render();say('Vacante actualizada.')},
- async apply(f){await api('applications','POST',{jobId:f.dataset.id,shareAdjustments:f.elements.share.checked});say('Postulación recibida por la empresa.');f.querySelector('button').textContent='Postulación registrada';f.querySelector('button').dataset.complete='true'},
- async 'app-status'(f){if(!confirm('¿Confirmar cambio de estado?'))return;await api('applications/'+f.dataset.id,'PUT',formData(f));await render();say('Estado actualizado.')},
- async message(f){await api('messages','POST',{...formData(f),applicationId:f.dataset.id});await render();$('#conversation-content textarea')?.focus();say('Mensaje entregado en la bandeja del destinatario.')},
- async review(f){await api('reviews','POST',formData(f));await render();say('Solicitud recibida en el servidor.')},
- async resolve(f){await api('reviews/'+f.dataset.id,'PUT',formData(f));await render();say('Solicitud resuelta.')}
+ async login(f){await api('login','POST',formData(f));me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Sesión iniciada.','Signed in.'))},
+ async register(f){await api('register','POST',formData(f));me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Cuenta creada.','Account created.'))},
+ async profile(f){await api('profile','PUT',{...me.profile,...formData(f)});me=await api('me');f.querySelector('.form-feedback')?.remove();const feedback=document.createElement('p');feedback.className='form-feedback';feedback.setAttribute('role','status');feedback.textContent=tr('Perfil guardado en el servidor.','Profile saved on the server.');f.append(feedback);say(tr('Perfil guardado en el servidor.','Profile saved on the server.'))},
+ async adjustments(f){
+  const fd=new FormData(f);
+  const adjustmentItems=ADJUSTMENT_CATALOG.flatMap(([name],i)=>fd.has('enabled-'+i)?[{name,notes:(fd.get('notes-'+i)||'').trim(),visibility:fd.get('visibility-'+i)==='application'?'application':'private'}]:[]);
+  const adjustments=(fd.get('adjustments')||'').trim();
+  await api('profile','PUT',{...me.profile,adjustmentItems,adjustments});
+  me=await api('me');
+  f.querySelector('.form-feedback')?.remove();
+  const feedback=document.createElement('p');feedback.className='form-feedback';feedback.setAttribute('role','status');
+  feedback.textContent=tr('Ajustes guardados en el servidor. Solo se compartirán los que confirmes en cada postulación.','Accommodations saved on the server. Only those you confirm on each application will be shared.');
+  f.querySelector('.panel').append(feedback);
+  say(tr('Ajustes guardados en el servidor.','Accommodations saved on the server.'));
+ },
+ async job(f){const data=formData(f);data.conditions=collectConditions(f);await api('jobs','POST',data);history.pushState(null,'','#company');await navigate();say(tr('Vacante publicada.','Job posted.'))},
+ async 'edit-job'(f){const data=formData(f);data.conditions=collectConditions(f);await api('jobs/'+f.dataset.id,'PUT',data);await render();say(tr('Vacante actualizada.','Job updated.'))},
+ async apply(f){
+  const selectedAdjustments=[...f.querySelectorAll('input[name="shareItem"]:checked')].map(el=>el.value);
+  const shareCustomAdjustment=Boolean(f.elements.shareCustom?.checked);
+  const shareCommunicationChannel=Boolean(f.elements.shareChannel?.checked);
+  await api('applications','POST',{jobId:f.dataset.id,selectedAdjustments,shareCustomAdjustment,shareCommunicationChannel});
+  say(tr('Postulación recibida por la empresa.','Application received by the company.'));f.querySelector('button').textContent=tr('Postulación registrada','Application submitted');f.querySelector('button').dataset.complete='true';
+ },
+ async 'app-status'(f){
+  const nextLabel=f.elements.status.selectedOptions[0]?.textContent||tr('nuevo estado','new status');
+  if(!(await askConfirm({title:tr('Confirmar cambio de estado','Confirm status change'),message:tr(`¿Deseas cambiar esta postulación a «${nextLabel}»?`,`Do you want to change this application to "${nextLabel}"?`),confirmLabel:tr('Sí, cambiar estado','Yes, change status'),cancelLabel:tr('Cancelar','Cancel')})))return;
+  await api('applications/'+f.dataset.id,'PUT',formData(f));await render();say(tr('Estado actualizado.','Status updated.'));
+ },
+ async message(f){await api('messages','POST',{...formData(f),applicationId:f.dataset.id});await render();$('#conversation-content textarea')?.focus();say(tr('Mensaje entregado en la bandeja del destinatario.','Message delivered to the recipient inbox.'))},
+ async review(f){await api('reviews','POST',formData(f));await render();say(tr('Solicitud recibida en el servidor.','Request received on the server.'))},
+ async resolve(f){await api('reviews/'+f.dataset.id,'PUT',formData(f));await render();say(tr('Solicitud resuelta.','Request resolved.'))}
 };
-async function navigate(){view=titles[location.hash.slice(1)]?location.hash.slice(1):(me?'dashboard':'home');if($('#opportunity').open)$('#opportunity').close();await render();$('#content').focus()}
-document.addEventListener('focusin',e=>{const status=$('#status');if(!status.textContent||status.contains(e.target))return;const a=status.getBoundingClientRect(),b=e.target.getBoundingClientRect();if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)status.textContent=''});
+async function navigate(){SpeechTool.stop();DictationTool.stop();clearStatus();view=VALID_VIEWS.has(location.hash.slice(1))?location.hash.slice(1):(me?'dashboard':'home');if($('#opportunity').open)$('#opportunity').close();await render();$('#content').focus()}
+document.addEventListener('focusin',e=>{
+ const status=$('#status');
+ if(!status.contains(e.target))lastNonStatusFocus=e.target;
+ if(status.hidden||status.contains(e.target))return;
+ const a=status.getBoundingClientRect(),b=e.target.getBoundingClientRect();
+ if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)clearStatus();
+});
 document.addEventListener('click',e=>{const link=e.target.closest('[data-conversation]');if(link)selectedConversation=link.dataset.conversation});
 window.addEventListener('hashchange',navigate);
-view=titles[location.hash.slice(1)]?location.hash.slice(1):'home';
-const preferences={contrast:'Alto contraste',large:'Contenido más grande',spaced:'Más espaciado',underlined:'Subrayar enlaces','simple-font':'Tipografía sencilla','left-aligned':'Alinear a la izquierda','short-lines':'Líneas cortas','strong-focus':'Foco reforzado','reduce-motion':'Reducir movimiento','hide-decorations':'Ocultar adornos'};
-$('#preference-options').innerHTML=Object.entries(preferences).map(([key,label])=>`<label class="access-option"><input type="checkbox" data-preference="${key}"><span><strong>${label}</strong><small>Personaliza la presentación sin cambiar tus datos.</small></span></label>`).join('');
+view=VALID_VIEWS.has(location.hash.slice(1))?location.hash.slice(1):'home';
+
+// Accessibility Presets, Themes, Text Scale, Read Aloud & 11 Unique Granular Preferences (no duplicates)
+function getAccessPresets(){
+ return {
+  'low-vision':{label:tr('Baja visión','Low vision'),desc:tr('Texto 125 %, alto contraste, enlaces subrayados y foco reforzado.','125% text, light high contrast, underlined links, and strong focus.'),prefs:{theme:'contrast',contrast:true,textScale:'125',large:true,underlined:true,'strong-focus':true}},
+  'photophobia':{label:tr('Fotofobia / Oscuro','Photophobia / Dark'),desc:tr('Modo oscuro de alto contraste, sin animaciones ni adornos.','Dark high-contrast mode without animations or decorations.'),prefs:{theme:'dark-contrast','reduce-motion':true,'hide-decorations':true}},
+  'easy-read':{label:tr('Lectura fácil / Enfoque','Easy read / Focus'),desc:tr('Tipografía sencilla, más espaciado, líneas cortas, guía de lectura y sin distracciones.','Simple font, extra spacing, short lines, reading guide, and no distractions.'),prefs:{'simple-font':true,spaced:true,'short-lines':true,'left-aligned':true,'hide-decorations':true,'reduce-motion':true,'easy-read':true,'reading-guide':true}},
+  'motor':{label:tr('Teclado y motricidad','Keyboard & motor'),desc:tr('Objetivos extra grandes (54 px), foco reforzado y sin movimiento.','Extra-large targets (54 px), strong focus, and reduced motion.'),prefs:{'strong-focus':true,'large-targets':true,'reduce-motion':true}}
+ };
+}
+function getPreferenceGroups(){
+ return [
+  [tr('Lectura y comprensión','Reading & comprehension'),[
+   ['spaced',tr('Más espaciado','Extra spacing'),tr('Aumenta el espacio entre líneas, letras, palabras y párrafos.','Increases spacing between lines, letters, words, and paragraphs.')],
+   ['simple-font',tr('Tipografía sencilla','Simple font'),tr('Cambia la fuente a Arial, de trazos uniformes y legibles.','Switches to Arial for clean, uniform letter shapes.')],
+   ['left-aligned',tr('Alinear a la izquierda','Left-align text'),tr('Alinea los bloques de texto al margen izquierdo.','Aligns text blocks to the left margin.')],
+   ['short-lines',tr('Líneas cortas','Short line length'),tr('Limita párrafos a ~60 caracteres para seguir mejor cada renglón.','Limits paragraphs to ~60 characters for easier line tracking.')],
+   ['reading-guide',tr('Guía de lectura horizontal','Horizontal reading guide'),tr('Muestra una franja visual suave que sigue el foco o puntero para no perder el renglón.','Displays a soft horizontal guide following focus or pointer to keep your line.')],
+   ['easy-read',tr('Modo lectura fácil / sin distracciones','Easy-read / distraction-free mode'),tr('Oculta paneles promocionales y deja columnas limpias con más espacio.','Hides promotional panels and keeps clean, spacious columns.')]
+  ]],
+  [tr('Visibilidad y orientación','Visibility & orientation'),[
+   ['underlined',tr('Subrayar enlaces','Underline links'),tr('Muestra todos los enlaces subrayados sin depender solo del color.','Underlines all links so they never rely on color alone.')],
+   ['strong-focus',tr('Foco reforzado','Strong focus outline'),tr('Hace más visible el contorno del elemento activo al usar teclado.','Makes the active keyboard focus outline thicker and easier to spot.')],
+   ['large-targets',tr('Objetivos táctiles extra grandes','Extra-large touch targets'),tr('Amplía botones, casillas y enlaces a 54 px con más separación para precisión motriz.','Enlarges buttons, checkboxes, and links to 54 px with extra spacing for motor precision.')]
+  ]],
+  [tr('Movimiento y distracciones','Motion & distractions'),[
+   ['hide-decorations',tr('Ocultar adornos','Hide decorative visuals'),tr('Oculta ilustraciones decorativas sin quitar información útil.','Hides decorative artwork without removing useful content.')],
+   ['reduce-motion',tr('Reducir movimiento','Reduce motion'),tr('Desactiva animaciones y transiciones.','Turns off animations and transitions.')]
+  ]]
+ ];
+}
 let visual={};try{visual=JSON.parse(localStorage.getItem('tsb-platform-visual')||'{}')||{}}catch{}
 if(typeof visual!=='object'||Array.isArray(visual))visual={};
+if(!localStorage.getItem('tsb-platform-lang')&&(visual.lang==='en'||visual.lang==='es'))currentLang=visual.lang;
+let activePresetId='';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function applyPreferences(){for(const el of document.querySelectorAll('[data-preference]')){const system=el.dataset.preference==='reduce-motion'&&systemMotion.matches;el.checked=system||visual[el.dataset.preference]===true;el.disabled=system;document.body.classList.toggle(el.dataset.preference,el.checked)}}
+const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
+function renderAccessibilityWidget(){
+ const presets=getAccessPresets();
+ $('#access-presets').innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" data-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span>${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
+ $('#access-quick-controls').innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="pref-theme"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro (fotofobia)','Dark high contrast (photophobia)'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta segura para daltonismo','Colorblind-safe palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="pref-scale"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="read-page-btn"><span aria-hidden="true">🔊</span> ${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="stop-page-speech">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="speech-rate">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="speech-rate" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
+ $('#preference-options').innerHTML=getPreferenceGroups().map(([legend,items])=>`<fieldset class="access-group"><legend>${esc(legend)}</legend><div class="access-options">${items.map(([key,label,desc])=>`<label class="access-option"><input type="checkbox" data-preference="${key}"><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('');
+ $('#read-page-btn').onclick=()=>SpeechTool.speak($('#content')?.innerText||'');
+ $('#stop-page-speech').onclick=()=>{SpeechTool.stop();say(tr('Lectura en voz alta detenida.','Read aloud stopped.'))};
+ $('#speech-rate').onchange=e=>{SpeechTool.rate=Number(e.target.value)||1;say(tr(`Velocidad de lectura ajustada a ${SpeechTool.rate}x.`,`Reading speed set to ${SpeechTool.rate}x.`))};
+ document.querySelectorAll('[data-preset]').forEach(btn=>btn.onclick=()=>{
+  const preset=getAccessPresets()[btn.dataset.preset];if(!preset)return;
+  activePresetId=btn.dataset.preset;
+  visual={...preset.prefs,lang:currentLang};
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  savePreferences(tr(`Perfil rápido «${preset.label}» aplicado.`,`Quick preset "${preset.label}" applied.`));
+ });
+ $('#pref-theme').onchange=e=>{
+  const val=e.target.value;activePresetId='';
+  visual.theme=val;visual.contrast=val==='contrast';
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  savePreferences(`${tr('Tema visual','Visual theme')}: ${e.target.selectedOptions[0].textContent}.`);
+ };
+ $('#pref-scale').onchange=e=>{
+  const val=e.target.value;activePresetId='';
+  visual.textScale=val;visual.large=val!=='100';
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  savePreferences(`${tr('Tamaño de texto','Text size')}: ${e.target.selectedOptions[0].textContent}.`);
+ };
+ for(const el of document.querySelectorAll('[data-preference]'))el.onchange=()=>{
+  const key=el.dataset.preference;activePresetId='';
+  visual[key]=el.checked;
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  const label=el.closest('label').querySelector('strong').textContent;
+  savePreferences(`${label}: ${el.checked?tr('activado','enabled'):tr('desactivado','disabled')}.`);
+ };
+}
+function applyPreferences(){
+ const theme=visual.theme||(visual.contrast?'contrast':'default');
+ const scale=String(visual.textScale||(visual.large?'125':'100'));
+ for(const cls of THEME_CLASSES)document.body.classList.toggle(cls,cls===theme);
+ document.body.classList.toggle('large',scale==='125');
+ document.body.classList.toggle('text-scale-150',scale==='150');
+ if($('#pref-theme'))$('#pref-theme').value=THEME_CLASSES.includes(theme)?theme:'default';
+ if($('#pref-scale'))$('#pref-scale').value=['100','125','150'].includes(scale)?scale:'100';
+ for(const el of document.querySelectorAll('[data-preference]')){
+  const key=el.dataset.preference;
+  const system=key==='reduce-motion'&&systemMotion.matches;
+  const checked=system||visual[key]===true;
+  el.checked=checked;el.disabled=system;
+  if(key==='reduce-motion')el.closest('label').querySelector('small').textContent=system?tr('Activado automáticamente por la preferencia de tu sistema operativo.','Automatically enabled by your operating system preference.'):tr('Desactiva animaciones y transiciones.','Turns off animations and transitions.');
+  document.body.classList.toggle(key,checked);
+ }
+}
+function syncPreferencesFromAccount(){
+ if(me?.preferences&&typeof me.preferences==='object'&&Object.keys(me.preferences).length){
+  visual={...me.preferences};
+  if(visual.lang==='en'||visual.lang==='es'){
+   currentLang=visual.lang;
+   try{localStorage.setItem('tsb-platform-lang',currentLang)}catch{}
+   applyStaticI18n();
+   renderAccessibilityWidget();
+  }
+  try{localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{}
+  applyPreferences();
+ }
+}
+async function setLanguage(lang){
+ const next=lang==='en'?'en':'es';
+ if(next===currentLang)return;
+ SpeechTool.stop();DictationTool.stop();
+ currentLang=next;
+ visual.lang=next;
+ try{localStorage.setItem('tsb-platform-lang',next);localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{}
+ applyStaticI18n();
+ renderAccessibilityWidget();
+ applyPreferences();
+ if(me){try{await api('preferences','PUT',visual);me.preferences={...visual}}catch{}}
+ await render();
+ say(tr('Idioma cambiado a español.','Language switched to English.'));
+}
+document.querySelectorAll('[data-lang]').forEach(btn=>btn.onclick=()=>setLanguage(btn.dataset.lang));
 systemMotion.addEventListener('change',applyPreferences);
-function setAccess(open){$('#access-panel').hidden=!open;$('#access-button').setAttribute('aria-expanded',String(open));if(!open)$('#access-button').focus()}
-$('#access-button').onclick=()=>setAccess($('#access-panel').hidden);$('#close-access').onclick=()=>setAccess(false);
+let accessCloseTimer=null;
+function setAccess(open,{restoreFocus=true}={}){
+ const panel=$('#access-panel'),btn=$('#access-button');
+ if(accessCloseTimer){clearTimeout(accessCloseTimer);accessCloseTimer=null}
+ const instant=document.body.classList.contains('reduce-motion')||systemMotion.matches;
+ btn.setAttribute('aria-expanded',String(open));
+ if(open){
+  panel.classList.remove('is-closing');
+  panel.hidden=false;panel.inert=false;
+  void panel.offsetWidth;
+  panel.classList.add('is-open');
+  $('#access-title').focus();
+ }else{
+  panel.classList.remove('is-open');
+  panel.inert=true;
+  if(instant||panel.hidden){panel.classList.remove('is-closing');panel.hidden=true}
+  else{panel.classList.add('is-closing');accessCloseTimer=setTimeout(()=>{panel.hidden=true;panel.classList.remove('is-closing');accessCloseTimer=null},180)}
+  if(restoreFocus)btn.focus();
+ }
+}
+$('#access-panel').inert=true;
+$('#access-button').onclick=()=>setAccess($('#access-button').getAttribute('aria-expanded')!=='true');
+$('#close-access').onclick=()=>setAccess(false);
 $('#access-panel').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();setAccess(false)}};
-function savePreferences(){applyPreferences();try{localStorage.setItem('tsb-platform-visual',JSON.stringify(visual));say('Preferencias guardadas.')}catch{say('Preferencias aplicadas solo durante esta sesión.')}}
-for(const el of document.querySelectorAll('[data-preference]'))el.onchange=()=>{visual[el.dataset.preference]=el.checked;savePreferences()};
-$('#reset-preferences').onclick=()=>{visual={};savePreferences()};applyPreferences();
-Promise.all([api('me'),api('demo-accounts').catch(()=>[])]).then(([user,accounts])=>{me=user;demoAccounts=accounts;if(!location.hash)view=me?'dashboard':'home';return render()}).catch(e=>say('No se pudo conectar al servidor: '+e.message));
+$('#access-button').onkeydown=e=>{if(e.key==='Escape'&&$('#access-button').getAttribute('aria-expanded')==='true'){e.preventDefault();setAccess(false)}};
+document.addEventListener('click',e=>{
+ if($('#access-button').getAttribute('aria-expanded')!=='true')return;
+ if(document.querySelector('dialog[open]'))return;
+ if(e.target.closest('.access-widget')||e.target.closest('#status')||e.target.closest('dialog'))return;
+ setAccess(false,{restoreFocus:false});
+});
+$('#open-aac-tool').onclick=()=>openAacDialog(null);
+$('#open-a11y-help').onclick=()=>openA11yHelp();
+$('#footer-a11y-help').onclick=()=>openA11yHelp();
+$('#back-to-top').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:document.body.classList.contains('reduce-motion')||systemMotion.matches?'auto':'smooth'});$('#content').focus()};
+async function savePreferences(announcement){
+ applyPreferences();
+ let localSaved=true;
+ try{localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{localSaved=false}
+ let serverSaved=false;
+ if(me){try{await api('preferences','PUT',visual);me.preferences={...visual};serverSaved=true}catch{}}
+ const suffix=serverSaved&&localSaved
+  ?tr('Preferencias guardadas en tu cuenta y en este navegador.','Preferences saved to your account and this browser.')
+  :serverSaved?tr('Preferencias guardadas en tu cuenta.','Preferences saved to your account.')
+  :localSaved?tr('Preferencias guardadas en este navegador.','Preferences saved in this browser.')
+  :tr('Preferencias aplicadas solo durante esta sesión.','Preferences applied for this session only.');
+ say((announcement?announcement+' ':'')+suffix);
+}
+$('#reset-preferences').onclick=()=>{activePresetId='';visual={lang:currentLang};document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
+applyStaticI18n();
+renderAccessibilityWidget();
+applyPreferences();
+Promise.all([api('me'),api('demo-accounts').catch(()=>[])]).then(([user,accounts])=>{me=user;demoAccounts=accounts;syncPreferencesFromAccount();if(!location.hash)view=me?'dashboard':'home';return render()}).catch(e=>say(tr('No se pudo conectar al servidor: ','Could not connect to server: ')+e.message));
