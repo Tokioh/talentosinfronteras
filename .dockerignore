@@ -6,6 +6,8 @@
 !platform.css
 !platform.js
 !navigation.js
+!i18n.js
+!assistive.js
 !index.html
 !styles.css
 !accessibility.css

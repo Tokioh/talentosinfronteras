@@ -2,7 +2,7 @@ FROM oven/bun:1-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8000 DATA_DIR=/app/data COOKIE_SECURE=true
 COPY --chown=bun:bun server/ ./server/
-COPY --chown=bun:bun platform.html platform.css platform.js navigation.js index.html styles.css accessibility.css app.js local-tools.js ./
+COPY --chown=bun:bun platform.html platform.css platform.js navigation.js i18n.js assistive.js index.html styles.css accessibility.css app.js local-tools.js ./
 RUN mkdir -p /app/data && chown bun:bun /app/data
 USER bun
 EXPOSE 8000
