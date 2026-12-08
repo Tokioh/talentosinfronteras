@@ -39,7 +39,7 @@ function getTitle(v){
   jobs:tr('Explorar vacantes','Explore jobs'),
   profile:tr('Mi perfil y currículum','My profile & resume'),
   adjustments:tr('Mis ajustes razonables','My workplace accommodations'),
-  preferences:tr('Cómo uso la plataforma','How I use the platform'),
+  preferences:tr('Ajustes de accesibilidad','Accessibility settings'),
   applications:tr('Mis postulaciones','My applications'),
   messages:tr('Mensajes','Messages'),
   reviews:tr('Ayuda y revisión humana','Help & human review'),
@@ -406,53 +406,66 @@ function getPreferenceGroups(){
  ];
 }
 function loadGuestPreferences(){try{const saved=JSON.parse(localStorage.getItem('tsb-platform-guest-visual')||'{}');return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}}catch{return {}}}
-function resetGuestPreferences(){visual={};activePresetId='';currentLang='es';try{localStorage.removeItem('tsb-platform-guest-visual');localStorage.removeItem('tsb-platform-guest-lang')}catch{}applyStaticI18n()}
+function resetGuestPreferences(){visual={lang:currentLang};activePresetId='';try{localStorage.removeItem('tsb-platform-guest-visual');localStorage.setItem('tsb-platform-guest-lang',currentLang)}catch{}applyStaticI18n();applyPreferences()}
 let visual=loadGuestPreferences();
 if(typeof visual!=='object'||Array.isArray(visual))visual={};
-try{localStorage.removeItem('tsb-platform-visual');localStorage.removeItem('tsb-platform-lang')}catch{}
 let activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
 const GRANULAR_PREFERENCES=getPreferenceGroups().flatMap(([,items])=>items.map(([key])=>key));
 function previewFrameSource(){
- return `<!doctype html><html lang="${currentLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/accessibility.css"><link rel="stylesheet" href="/platform.css"><style>
- body{min-width:0}.preview-main{padding:18px!important;min-height:0!important}.preview-main .hero{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px;margin:0 0 12px}.preview-main .hero h1{font-size:1.5rem;margin:0 0 8px}.preview-main .hero p{margin:0}.preview-main .hero-art{flex:none;width:52px;height:52px;border-radius:50%;background:#d8e9df;border:2px solid #17614f}.preview-main .hero-art:before{content:'✦';display:grid;place-items:center;width:100%;height:100%;font-size:27px;color:#17614f}.preview-main .results-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:12px}.preview-main .job,.preview-main .rail-card{margin:0;padding:14px}.preview-main .job h2{margin:0 0 8px}.preview-main .demo-copy{text-align:center;max-width:none}.preview-main .demo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.preview-main #status{position:static;transform:none;display:block;max-width:none;margin:12px 0 0;box-shadow:none}.preview-main .demo-motion{display:flex;align-items:center;gap:12px;margin-top:12px}.preview-main .demo-motion span{display:inline-block;animation:previewMove 1.5s ease-in-out infinite alternate}@keyframes previewMove{to{transform:translateX(22px)}}body.dark-contrast .preview-main .hero-art{background:#203830;border-color:#7ee3bd}body.dark-contrast .preview-main .hero-art:before{color:#7ee3bd}@media(max-width:480px){.preview-main .results-layout{grid-template-columns:1fr}.preview-main .rail{display:none}}
- .preview-main .hero-art{display:grid}@media(max-width:480px){.preview-main .rail{display:block}}
- @media(max-width:480px){.preview-main{padding:10px!important}.preview-main .hero{padding:10px}.preview-main .hero h1{font-size:1.15rem!important;line-height:1.3}.preview-main .hero p{font-size:.85rem}.preview-main .hero-art{width:30px;height:30px}.preview-main .hero-art:before{font-size:16px}.preview-main .job,.preview-main .rail-card{padding:10px}}
- @media(max-width:480px){.preview-main{display:flex;flex-direction:column;padding:6px!important}.preview-main .hero{padding:8px;margin-bottom:6px}.preview-main .hero h1{font-size:1rem!important;margin:0}.preview-main .hero p{display:none}.preview-main .hero-art{width:24px;height:24px}.preview-main .hero-art:before{font-size:13px}.preview-main .results-layout{order:1}.preview-main .demo-wide-copy{order:2}.preview-main .job{display:flex;flex-direction:column;padding:8px}.preview-main .job h2{font-size:1rem;line-height:1.2;margin:0 0 4px}.preview-main .job .demo-actions{order:1;gap:4px;margin:4px 0}.preview-main .job .demo-copy{order:2}.preview-main .job #status{order:3}.preview-main .job .demo-motion{order:4}.preview-main .job .demo-actions :is(a,button){padding:5px 7px;font-size:.8rem}}
- </style></head><body><div id="reading-guide-bar" aria-hidden="true"></div><main class="preview-main"><section class="hero"><div><h1>${esc(tr('Una oportunidad para ti','An opportunity for you'))}</h1><p>${esc(tr('Prueba cómo se presenta el contenido.','See how the content is presented.'))}</p></div><div class="hero-art" aria-hidden="true"></div></section><div class="results-layout"><article class="job"><h2>${esc(tr('Analista de soporte','Support analyst'))}</h2><p class="demo-copy">${esc(tr('Lee esta oportunidad con calma. Comprueba el espaciado, la longitud de línea, la tipografía y la alineación del texto antes de guardar tus preferencias.','Read this opportunity at your pace. Check the spacing, line length, font, and text alignment before saving your preferences.'))}</p><div class="demo-actions"><a class="button-link secondary" data-preview-link href="#ejemplo">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button type="button">${esc(tr('Probar foco','Try focus'))}</button></div><div id="status">${esc(tr('Aviso visible de ejemplo','Sample visual alert'))}</div><p class="demo-motion"><span aria-hidden="true">●</span>${esc(tr('Movimiento de ejemplo','Sample movement'))}</p></article><aside class="rail"><div class="rail-card"><strong>${esc(tr('Panel secundario','Secondary panel'))}</strong><p>${esc(tr('Se oculta en lectura fácil.','Hidden in easy-read mode.'))}</p></div></aside></div></main></body></html>`;
+ return `<!doctype html><html lang="${currentLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tr('Muestra de ajustes de accesibilidad','Accessibility settings sample'))}</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/accessibility.css"><link rel="stylesheet" href="/platform.css"><style>
+ body{min-width:0}.preview-main{padding:18px!important;min-height:0!important}.preview-main .hero{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px;margin:0 0 12px}.preview-main .hero h1{font-size:1.5rem;margin:0 0 8px}.preview-main .hero p{margin:0}.preview-main .hero-art{display:grid;flex:none;width:52px;height:52px;border-radius:50%;background:#d8e9df;border:2px solid #17614f}.preview-main .hero-art:before{content:'✦';display:grid;place-items:center;width:100%;height:100%;font-size:27px;color:#17614f}.preview-main .results-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:12px}.preview-main .job,.preview-main .rail-card{margin:0;padding:14px}.preview-main .job h2{margin:0 0 8px}.preview-main .demo-copy{text-align:center;max-width:none}.preview-main .demo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.preview-main #status{position:static;transform:none;display:block;max-width:none;margin:12px 0 0;box-shadow:none}.preview-main .demo-motion{display:flex;align-items:center;gap:12px;margin-top:12px}.preview-main .demo-motion span{display:inline-block;animation:previewMove 1.5s ease-in-out infinite alternate}@keyframes previewMove{to{transform:translateX(22px)}}body.dark-contrast .preview-main .hero-art{background:#203830;border-color:#7ee3bd}body.dark-contrast .preview-main .hero-art:before{color:#7ee3bd}
+ @media(max-width:480px){.preview-main{display:flex;flex-direction:column;padding:6px!important}.preview-main .hero{padding:8px;margin-bottom:6px}.preview-main .hero h1{font-size:1rem!important;line-height:1.3;margin:0}.preview-main .hero p{display:none}.preview-main .hero-art{width:24px;height:24px}.preview-main .hero-art:before{font-size:13px}.preview-main .results-layout{grid-template-columns:1fr;order:1}.preview-main .rail{display:block}.preview-main .demo-wide-copy{order:2}.preview-main .job{display:flex;flex-direction:column;padding:8px}.preview-main .rail-card{padding:10px}.preview-main .job h2{font-size:1rem;line-height:1.2;margin:0 0 4px}.preview-main .job .demo-actions{order:1;gap:4px;margin:4px 0}.preview-main .job .demo-copy{order:2}.preview-main .job #status{order:3}.preview-main .job .demo-motion{order:4}.preview-main .job .demo-actions :is(a,button){padding:5px 7px;font-size:.8rem}}
+ </style></head><body><div id="reading-guide-bar" aria-hidden="true"></div><main class="preview-main" aria-label="${esc(tr('Contenido de muestra','Sample content'))}"><section class="hero"><div><h1>${esc(tr('Una oportunidad para ti','An opportunity for you'))}</h1><p>${esc(tr('Prueba cómo se presenta el contenido.','See how the content is presented.'))}</p></div><div class="hero-art" aria-hidden="true"></div></section><p class="demo-wide-copy">${esc(tr('Esta línea de ejemplo ocupa el ancho de la página para que puedas comparar su longitud, alineación y espaciado al activar cada ajuste de lectura.','This sample line spans the page so you can compare its length, alignment, and spacing as you change reading settings.'))}</p><div class="results-layout"><article class="job"><h2>${esc(tr('Analista de soporte','Support analyst'))}</h2><p class="demo-copy">${esc(tr('Lee esta oportunidad con calma. Comprueba el espaciado, la longitud de línea, la tipografía y la alineación del texto antes de guardar tus preferencias.','Read this opportunity at your pace. Check the spacing, line length, font, and text alignment before saving your preferences.'))}</p><div class="demo-actions"><a class="button-link secondary" data-preview-link href="#ejemplo">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button type="button">${esc(tr('Probar foco','Try focus'))}</button></div><div id="status">${esc(tr('Aviso visible de ejemplo','Sample visual alert'))}</div><p class="demo-motion"><span aria-hidden="true">●</span>${esc(tr('Movimiento de ejemplo','Sample movement'))}</p></article><aside class="rail" aria-label="${esc(tr('Panel secundario de muestra','Sample secondary panel'))}"><div class="rail-card"><strong>${esc(tr('Panel secundario','Secondary panel'))}</strong><p>${esc(tr('Se oculta en lectura fácil.','Hidden in easy-read mode.'))}</p></div></aside></div></main></body></html>`;
 }
 function preferencePreviewHtml(id,title,level=3){
  const heading=id==='registration-preview'?tr('Vista previa','Preview'):title;
- return `<div class="preference-preview"><h${level}>${esc(heading)}</h${level}><p class="help">${esc(tr('Los cambios se muestran aquí. Usa Tab para probar el foco y desplázate dentro para ver más.','Changes appear here. Use Tab to check focus and scroll inside to see more.'))}</p><iframe id="${id}" title="${esc(title)}" srcdoc="${esc(previewFrameSource())}"></iframe></div>`;
+ return `<div class="preference-preview"><div class="preview-header"><h${level}>${esc(heading)}</h${level}><button type="button" class="secondary preview-toggle" data-toggle-preview="${id}" aria-expanded="true" aria-controls="${id}">${esc(tr('Ocultar vista previa','Hide preview'))}</button></div><p class="help">${esc(tr('Los cambios se muestran aquí. Usa Tab para probar el foco y desplázate dentro para ver más.','Changes appear here. Use Tab to check focus and scroll inside to see more.'))}</p><iframe id="${id}" title="${esc(title)}" srcdoc="${esc(previewFrameSource())}"></iframe></div>`;
+}
+function bindPreviewToggles(root=document){
+ root.querySelectorAll('[data-toggle-preview]').forEach(btn=>{
+  if(btn.dataset.bound==='true')return;
+  btn.dataset.bound='true';
+  btn.onclick=()=>{
+   const frame=document.getElementById(btn.dataset.togglePreview);if(!frame)return;
+   const nextHidden=!frame.hidden;
+   frame.hidden=nextHidden;
+   btn.setAttribute('aria-expanded',String(!nextHidden));
+   btn.textContent=nextHidden?tr('Mostrar vista previa','Show preview'):tr('Ocultar vista previa','Hide preview');
+   btn.closest('.preference-preview')?.classList.toggle('is-collapsed',nextHidden);
+  };
+ });
 }
 function updatePreferencePreview(frame,prefs){
  if(!frame)return;
  const theme=prefs.theme||(prefs.contrast?'contrast':'default'),scale=String(prefs.textScale||(prefs.large?'125':'100'));
  frame.dataset.theme=theme;frame.dataset.scale=scale;
- const body=frame.contentDocument?.body;if(!body)return;
- const layout=body.querySelector('.results-layout');if(!layout)return;
- frame.contentDocument.title=tr('Muestra de ajustes de accesibilidad','Accessibility settings sample');
- body.querySelector('main').setAttribute('aria-label',tr('Contenido de muestra','Sample content'));
- body.querySelector('aside').setAttribute('aria-label',tr('Panel secundario de muestra','Sample secondary panel'));
- if(!body.querySelector('.demo-wide-copy')){
-  const copy=frame.contentDocument.createElement('p');copy.className='demo-wide-copy';
-  copy.textContent=tr('Esta línea de ejemplo ocupa el ancho de la página para que puedas comparar su longitud, alineación y espaciado al activar cada ajuste de lectura.','This sample line spans the page so you can compare its length, alignment, and spacing as you change reading settings.');
-  layout.before(copy);
- }
+ const doc=frame.contentDocument,body=doc?.body;if(!body||!body.querySelector('.results-layout'))return;
  body.className=[theme!=='default'?theme:'',scale==='125'?'large':scale==='150'?'text-scale-150':'',...GRANULAR_PREFERENCES.filter(key=>prefs[key]===true||(key==='reduce-motion'&&systemMotion.matches)),prefs.preset==='deaf'?'preset-deaf':''].filter(Boolean).join(' ');
- frame.contentDocument.documentElement.lang=currentLang;
+ doc.documentElement.lang=currentLang;
+ if(typeof initReadingGuide==='function')initReadingGuide(doc);
  const sampleLink=body.querySelector('[data-preview-link]');
  if(sampleLink)sampleLink.onclick=event=>event.preventDefault();
+ if(frame.hidden)return;
  const registration=frame.id==='registration-preview';
- const limit=registration?(innerWidth<=900?Math.min(210,Math.max(160,innerHeight*.25)):Math.min(380,Math.max(340,innerHeight-410))):900;
- frame.style.height=Math.min(Math.max(body.scrollHeight+4,registration?160:410),limit)+'px';
+ const limit=innerWidth<=900?Math.min(210,Math.max(160,innerHeight*.25)):(registration?Math.min(380,Math.max(340,innerHeight-410)):Math.min(460,Math.max(360,innerHeight-280)));
+ frame.style.height=Math.min(Math.max(body.scrollHeight+4,innerWidth<=900?160:340),limit)+'px';
 }
 function registrationPreferencesHtml(){
  const theme=visual.theme||(visual.contrast?'contrast':'default'),scale=String(visual.textScale||(visual.large?'125':'100'));
  const themes=[['default',tr('Predeterminado','Default')],['contrast',tr('Contraste claro','Light contrast')],['dark-contrast',tr('Contraste oscuro','Dark contrast')],['warm-theme',tr('Fondo cálido','Warm background')],['colorblind-safe',tr('Azul y ámbar','Blue and amber')]];
+ const presets=Object.entries(getAccessPresets()).map(([id,p])=>`<button type="button" class="preset-btn" data-reg-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span class="preset-title">${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
  const groups=getPreferenceGroups().map(([legend,items])=>`<fieldset class="registration-preference-group"><legend>${esc(legend)}</legend><div class="registration-preference-checks">${items.map(([key,label,desc])=>`<label><input type="checkbox" name="pref-${key}" ${visual[key]===true?'checked':''}><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('');
- return `<fieldset class="registration-preferences"><legend>${esc(tr('Cómo prefieres usar la plataforma (opcional)','How you prefer to use the platform (optional)'))}</legend><div class="registration-layout"><div class="registration-primary-controls"><p class="help">${esc(tr('Elige funciones que te sirvan y combínalas. No necesitas indicar un diagnóstico. Puedes cambiarlas después en «Ajustes de accesibilidad»; no se comparten con empresas.','Choose and combine features that help you. You do not need to disclose a diagnosis. You can change them later in “Accessibility settings”; employers cannot see them.'))}</p><div class="registration-preference-grid"><label>${esc(tr('Tema visual','Visual theme'))}<select name="prefTheme">${themes.map(([value,label])=>`<option value="${value}" ${theme===value?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>${esc(tr('Tamaño de texto','Text size'))}<select name="prefScale"><option value="100" ${scale==='100'?'selected':''}>100 %</option><option value="125" ${scale==='125'?'selected':''}>125 %</option><option value="150" ${scale==='150'?'selected':''}>150 %</option></select></label></div></div><div class="registration-preview-column">${preferencePreviewHtml('registration-preview',tr('Vista previa de tus opciones','Preview of your options'),2)}<p id="registration-preview-summary" class="help" role="status"></p></div><div class="registration-granular-controls">${groups}</div></div></fieldset>`;
+ return `<fieldset class="registration-preferences"><legend>${esc(tr('Cómo prefieres usar la plataforma (opcional)','How you prefer to use the platform (optional)'))}</legend><div class="registration-layout"><div class="registration-primary-controls"><p class="help">${esc(tr('Elige funciones que te sirvan y combínalas. No necesitas indicar un diagnóstico. Puedes cambiarlas después en «Ajustes de accesibilidad»; no se comparten con empresas.','Choose and combine features that help you. You do not need to disclose a diagnosis. You can change them later in “Accessibility settings”; employers cannot see them.'))}</p><details class="registration-quick-presets"><summary>${esc(tr('Opciones rápidas (opcional)','Quick combinations (optional)'))}</summary><div class="access-presets" role="group" aria-label="${esc(tr('Opciones rápidas','Quick combinations'))}">${presets}</div></details><div class="registration-preference-grid"><label>${esc(tr('Tema visual','Visual theme'))}<select name="prefTheme">${themes.map(([value,label])=>`<option value="${value}" ${theme===value?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>${esc(tr('Tamaño de texto','Text size'))}<select name="prefScale"><option value="100" ${scale==='100'?'selected':''}>100 %</option><option value="125" ${scale==='125'?'selected':''}>125 %</option><option value="150" ${scale==='150'?'selected':''}>150 %</option></select></label></div></div><div class="registration-preview-column">${preferencePreviewHtml('registration-preview',tr('Vista previa de tus opciones','Preview of your options'),2)}<p id="registration-preview-summary" class="help" role="status"></p></div><div class="registration-granular-controls">${groups}</div></div></fieldset>`;
+}
+function applyRegistrationPreferencesToForm(f,prefs){
+ const theme=prefs.theme||(prefs.contrast?'contrast':'default'),scale=String(prefs.textScale||(prefs.large?'125':'100'));
+ f.elements.prefTheme.value=theme;
+ f.elements.prefScale.value=['100','125','150'].includes(scale)?scale:'100';
+ for(const key of GRANULAR_PREFERENCES)f.elements['pref-'+key].checked=prefs[key]===true;
+ f.dataset.activePreset=typeof prefs.preset==='string'&&Object.hasOwn(getAccessPresets(),prefs.preset)?prefs.preset:'';
+ f.querySelectorAll('[data-reg-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.regPreset===f.dataset.activePreset)));
 }
 function collectRegistrationPreferences(f){
  const next={lang:currentLang};
@@ -460,11 +473,13 @@ function collectRegistrationPreferences(f){
  if(theme!=='default')next.theme=theme;
  if(theme==='contrast')next.contrast=true;
  if(scale!=='100'){next.textScale=scale;next.large=true}
+ if(f.dataset.activePreset&&Object.hasOwn(getAccessPresets(),f.dataset.activePreset))next.preset=f.dataset.activePreset;
  for(const key of GRANULAR_PREFERENCES)if(f.elements['pref-'+key].checked)next[key]=true;
  return next;
 }
 function bindRegistrationPreferences(){
  const f=$('form[data-action="register"]');if(!f)return;
+ f.dataset.activePreset=activePresetId||'';
  const preview=$('#registration-preview'),summary=$('#registration-preview-summary');
  const update=()=>{
   const prefs=collectRegistrationPreferences(f);
@@ -472,14 +487,26 @@ function bindRegistrationPreferences(){
   const count=GRANULAR_PREFERENCES.filter(key=>prefs[key]).length;
   summary.textContent=tr(`Vista previa actualizada: ${count} ajustes individuales activos.`,`Preview updated: ${count} individual settings enabled.`);
  };
- f.querySelectorAll('.registration-preferences input,.registration-preferences select').forEach(el=>el.addEventListener('change',update));
+ f.querySelectorAll('.registration-preferences input,.registration-preferences select').forEach(el=>el.addEventListener('change',()=>{
+  f.dataset.activePreset='';
+  f.querySelectorAll('[data-reg-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  update();
+ }));
+ f.querySelectorAll('[data-reg-preset]').forEach(btn=>btn.onclick=()=>{
+  const id=btn.dataset.regPreset,preset=getAccessPresets()[id];if(!preset)return;
+  if(f.dataset.activePreset===id)applyRegistrationPreferencesToForm(f,{});
+  else applyRegistrationPreferencesToForm(f,{...preset.prefs,preset:id});
+  update();
+ });
+ bindPreviewToggles(f);
  preview.addEventListener('load',update);
  update();
 }
 function renderPreferencesView(){
- $('#content').innerHTML=heading(tr('A tu manera','Your way'),tr('Cómo uso la plataforma','How I use the platform'),tr('Estas preferencias solo cambian cómo ves y usas este sitio. No se comparten con las empresas ni son ajustes para el puesto de trabajo.','These preferences only change how you see and use this site. They are not shared with employers or workplace accommodations.'))+`
- <section id="access-panel" aria-labelledby="access-title"><div class="access-inner"><div class="access-heading"><div><h2 id="access-title">${esc(tr('Preferencias de accesibilidad','Accessibility preferences'))}</h2><p id="access-description">${esc(me?tr('Los cambios se guardan en tu cuenta y en este navegador.','Changes are saved to your account and this browser.'):tr('Puedes adaptar la página antes de crear una cuenta. Los cambios se guardan en este navegador.','You can adapt the page before creating an account. Changes are saved in this browser.'))}</p></div></div>
- <div class="access-body"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div>${preferencePreviewHtml('settings-preview',tr('Vista previa de tus preferencias','Preview of your preferences'))}<div id="preference-options" class="access-groups"></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
+ $('#content').innerHTML=heading(tr('A tu manera','Your way'),tr('Ajustes de accesibilidad','Accessibility settings'),tr('Estas preferencias solo cambian cómo ves y usas este sitio. No se comparten con las empresas ni son ajustes para el puesto de trabajo.','These preferences only change how you see and use this site. They are not shared with employers or workplace accommodations.'))+`
+ <section id="access-panel" aria-labelledby="access-title"><div class="access-inner"><div class="access-heading"><div><h2 id="access-title">${esc(tr('Opciones disponibles','Available options'))}</h2><p id="access-description">${esc(me?tr('Los cambios se guardan solo en tu cuenta y se aplican al iniciar sesión.','Changes are saved only to your account and apply when you sign in.'):tr('Puedes adaptar la página antes de crear una cuenta. Los cambios se guardan en este navegador.','You can adapt the page before creating an account. Changes are saved in this browser.'))}</p></div></div>
+ <div class="access-body"><div class="preferences-layout"><div class="preferences-controls"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div><div id="preference-options" class="access-groups"></div></div><div class="preferences-preview-column">${preferencePreviewHtml('settings-preview',tr('Vista previa de tus preferencias','Preview of your preferences'))}</div></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
+ bindPreviewToggles($('#access-panel'));
  $('#settings-preview').addEventListener('load',()=>updatePreferencePreview($('#settings-preview'),visual));
  renderPreferenceControls();applyPreferences();
 }
@@ -564,6 +591,8 @@ async function setLanguage(lang){
  const next=lang==='en'?'en':'es';
  if(next===currentLang)return;
  SpeechTool.stop();DictationTool.stop();
+ const regForm=view==='register'?$('form[data-action="register"]'):null;
+ const regSnapshot=regForm?{name:regForm.elements.name?.value||'',email:regForm.elements.email?.value||'',password:regForm.elements.password?.value||'',role:regForm.elements.role?.value||'candidate',prefs:collectRegistrationPreferences(regForm)}:null;
  currentLang=next;
  visual.lang=next;
  if(!me){try{localStorage.setItem('tsb-platform-guest-lang',next);localStorage.setItem('tsb-platform-guest-visual',JSON.stringify(visual))}catch{}}
@@ -572,11 +601,35 @@ async function setLanguage(lang){
  applyPreferences();
  if(me){try{await api('preferences','PUT',visual);me.preferences={...visual}}catch{}}
  await render();
+ if(regSnapshot){
+  const restored=$('form[data-action="register"]');
+  if(restored){
+   if(restored.elements.name)restored.elements.name.value=regSnapshot.name;
+   if(restored.elements.email)restored.elements.email.value=regSnapshot.email;
+   if(restored.elements.password)restored.elements.password.value=regSnapshot.password;
+   if(restored.elements.role)restored.elements.role.value=regSnapshot.role;
+   applyRegistrationPreferencesToForm(restored,regSnapshot.prefs);
+   const preview=$('#registration-preview');
+   const refresh=()=>updatePreferencePreview(preview,collectRegistrationPreferences(restored));
+   preview?.addEventListener('load',refresh,{once:true});
+   refresh();
+  }
+ }
  say(tr('Idioma cambiado a español.','Language switched to English.'));
 }
 document.querySelectorAll('[data-lang]').forEach(btn=>btn.onclick=()=>setLanguage(btn.dataset.lang));
 systemMotion.addEventListener('change',applyPreferences);
-window.addEventListener('resize',()=>{const f=$('form[data-action="register"]');if(f)updatePreferencePreview($('#registration-preview'),collectRegistrationPreferences(f))});
+let resizeFrame=0;
+window.addEventListener('resize',()=>{
+ if(resizeFrame)return;
+ resizeFrame=requestAnimationFrame(()=>{
+  resizeFrame=0;
+  const f=$('form[data-action="register"]');
+  if(f)updatePreferencePreview($('#registration-preview'),collectRegistrationPreferences(f));
+  if($('#settings-preview'))updatePreferencePreview($('#settings-preview'),visual);
+ });
+});
+$('#skip-preferences').onclick=()=>{if(location.hash==='#preferences')$('#content').focus();else location.hash='#preferences'};
 $('#footer-a11y-help').onclick=()=>openA11yHelp();
 $('#back-to-top').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:document.body.classList.contains('reduce-motion')||systemMotion.matches?'auto':'smooth'});$('#content').focus()};
 async function savePreferences(announcement){
@@ -585,9 +638,8 @@ async function savePreferences(announcement){
  if(!me){try{localStorage.setItem('tsb-platform-guest-visual',JSON.stringify({...visual,lang:currentLang}));localSaved=true}catch{}}
  let serverSaved=false;
  if(me){try{await api('preferences','PUT',visual);me.preferences={...visual};serverSaved=true}catch{}}
- const suffix=serverSaved&&localSaved
-  ?tr('Preferencias guardadas en tu cuenta y en este navegador.','Preferences saved to your account and this browser.')
-  :serverSaved?tr('Preferencias guardadas en tu cuenta.','Preferences saved to your account.')
+ const suffix=serverSaved
+  ?tr('Preferencias guardadas en tu cuenta.','Preferences saved to your account.')
   :localSaved?tr('Preferencias guardadas en este navegador.','Preferences saved in this browser.')
   :tr('Preferencias aplicadas solo durante esta sesión.','Preferences applied for this session only.');
  say((announcement?announcement+' ':'')+suffix);

@@ -289,12 +289,15 @@ function openA11yHelp(){
  dialog.showModal();$('#a11y-help-title').focus();
 }
 
-// 5. Horizontal Reading Guide
-function initReadingGuide(){
- const bar=$('#reading-guide-bar');if(!bar)return;
- const move=y=>{if(!document.body.classList.contains('reading-guide'))return;bar.style.top=Math.max(0,Math.min(window.innerHeight-56,y-28))+'px'};
- document.addEventListener('pointermove',e=>move(e.clientY),{passive:true});
- document.addEventListener('focusin',e=>{if(!document.body.classList.contains('reading-guide'))return;const r=e.target.getBoundingClientRect?.();if(r&&r.height)move(r.top+r.height/2)});
+// 5. Horizontal Reading Guide (supports main document and preview iframes)
+function initReadingGuide(doc=document){
+ if(!doc||!doc.documentElement||doc.documentElement.dataset.readingGuideBound==='true')return;
+ const bar=doc.getElementById('reading-guide-bar');if(!bar)return;
+ doc.documentElement.dataset.readingGuideBound='true';
+ const win=doc.defaultView||window;
+ const move=y=>{if(!doc.body.classList.contains('reading-guide'))return;bar.style.top=Math.max(0,Math.min(win.innerHeight-56,y-28))+'px'};
+ doc.addEventListener('pointermove',e=>move(e.clientY),{passive:true});
+ doc.addEventListener('focusin',e=>{if(!doc.body.classList.contains('reading-guide'))return;const r=e.target.getBoundingClientRect?.();if(r&&r.height)move(r.top+r.height/2)});
 }
 
 // 6. Local Accessible Media Presentation (IndexedDB: LSEC video + WebVTT + mandatory transcript)

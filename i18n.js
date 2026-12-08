@@ -50,8 +50,9 @@ function applyStaticI18n(){
  document.documentElement.lang=currentLang;
  const set=(sel,text)=>{const el=document.querySelector(sel);if(el)el.textContent=text};
  const setAttr=(sel,attr,val)=>{const el=document.querySelector(sel);if(el)el.setAttribute(attr,val)};
+ setAttr('.skip-links','aria-label',tr('Enlaces de salto','Skip links'));
  set('.skip-links .skip:nth-child(1)',tr('Saltar al contenido','Skip to content'));
- set('.skip-links .skip:nth-child(2)',tr('Ir a preferencias de accesibilidad','Go to accessibility preferences'));
+ set('#skip-preferences',tr('Ir a ajustes de accesibilidad','Go to accessibility settings'));
  set('.workspace',tr('MI ESPACIO DE OPORTUNIDADES','MY OPPORTUNITY SPACE'));
  set('.little-note strong',tr('Tu talento va primero','Your talent comes first'));
  set('.little-note p',tr('Tú decides qué compartir. Las oportunidades se conectan con tus habilidades.','You decide what to share. Opportunities match your skills.'));
@@ -61,7 +62,7 @@ function applyStaticI18n(){
  set('.public-nav a[data-view="company"]',tr('Para empresas','For companies'));
  setAttr('.public-nav','aria-label',tr('Navegación pública','Public navigation'));
  setAttr('aside nav','aria-label',tr('Navegación principal','Main navigation'));
- set('#access-link',tr('Adaptar la página','Adapt this page'));
+ set('#access-link',tr('Ajustes de accesibilidad','Accessibility settings'));
  set('footer>span',tr('Los registros se guardan en el servidor. Tú decides qué ajustes compartir. Los mensajes se entregan dentro del portal.','Records are saved on the server. You decide which accommodations to share. Messages are delivered inside the portal.'));
  set('#footer-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
  const topLink=document.querySelector('#back-to-top');

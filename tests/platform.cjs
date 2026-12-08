@@ -52,7 +52,23 @@ const {chromium}=require('playwright');
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
   const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
   await page.locator('.hero').waitFor();
-  const signUp=await browser.newPage({viewport:{width:1100,height:850}}),signUpErrors=[];signUp.on('pageerror',e=>signUpErrors.push(e.message));await signUp.goto(base+'/#register');await signUp.locator('#registration-preview').waitFor();
+  const signUp=await browser.newPage({viewport:{width:1100,height:850}}),signUpErrors=[];signUp.on('pageerror',e=>signUpErrors.push(e.message));
+  // Verify direct skip button reaches #preferences in 1 click and guest preset is preserved into #register
+  await signUp.goto(base+'/#home');await signUp.locator('.hero').waitFor();
+  await signUp.locator('#skip-preferences').focus();await signUp.keyboard.press('Enter');
+  await signUp.locator('[data-preset="deaf"]').waitFor();
+  await signUp.locator('[data-preset="deaf"]').click();
+  await signUp.waitForFunction(()=>document.body.classList.contains('preset-deaf'));
+  await signUp.goto(base+'/#register');await signUp.locator('#registration-preview').waitFor();
+  assert.equal(await signUp.locator('form[data-action=register]').getAttribute('data-active-preset'),'deaf');
+  assert.equal(await signUp.locator('[data-reg-preset]').count(),8);
+  await signUp.locator('.registration-quick-presets summary').click();
+  await signUp.locator('[data-reg-preset="deaf"]').click(); // toggle off -> default
+  assert.equal(await signUp.locator('form[data-action=register]').getAttribute('data-active-preset'),'');
+  // Reset guest visual preferences before default layout geometry checks
+  await signUp.goto(base+'/#preferences');await signUp.locator('#reset-preferences').click();
+  await signUp.waitForFunction(()=>!document.body.classList.contains('preset-deaf')&&!document.body.classList.contains('spaced'));
+  await signUp.goto(base+'/#register');await signUp.locator('#registration-preview').waitFor();
   const registrationOptions=await signUp.locator('input[name^="pref-"]').evaluateAll(els=>els.map(el=>el.name.slice(5)).sort());
   assert.equal(registrationOptions.length,11);assert.equal(await signUp.locator('[data-preset]').count(),0);
   const frame=signUp.frameLocator('#registration-preview');await frame.locator('.demo-wide-copy').waitFor();
@@ -68,6 +84,12 @@ const {chromium}=require('playwright');
     if(name==='pref-reduce-motion'){assert.ok(layout.previewTop>=-40&&layout.previewBottom<=layout.height+1,JSON.stringify({width,...layout}));if(width===375)assert.ok(layout.controlTop>layout.previewBottom)}
    }
   }
+  // Mobile preview collapse/expand toggle
+  await signUp.setViewportSize({width:375,height:850});
+  await signUp.locator('[data-toggle-preview="registration-preview"]').click();
+  assert.equal(await signUp.locator('#registration-preview').isHidden(),true);
+  await signUp.locator('[data-toggle-preview="registration-preview"]').click();
+  assert.equal(await signUp.locator('#registration-preview').isHidden(),false);
   await signUp.setViewportSize({width:1440,height:1000});
   const registrationBox=await signUp.locator('form[data-action=register]').boundingBox();
   assert.ok(Math.abs(registrationBox.x+(registrationBox.width/2)-720)<4,'El formulario debe quedar centrado en escritorio');
@@ -82,10 +104,22 @@ const {chromium}=require('playwright');
   assert.equal(await signUp.locator('#registration-preview').getAttribute('data-scale'),'150');
   assert.equal(await signUp.locator('body.dark-contrast').count(),0);
   await frame.locator('body.dark-contrast.text-scale-150.simple-font.easy-read.reading-guide').waitFor();
+  // Verify reading guide actually moves on focus inside the preview iframe
+  const guideBefore=await frame.locator('#reading-guide-bar').evaluate(el=>el.style.top);
+  await frame.locator('.demo-actions button').focus();
+  const guideAfter=await frame.locator('#reading-guide-bar').evaluate(el=>el.style.top);
+  assert.notEqual(guideAfter,guideBefore,'La guía de lectura debe moverse al enfocar dentro de la vista previa');
   const sample=await frame.locator('body').evaluate(body=>({font:getComputedStyle(body.querySelector('.demo-copy')).fontFamily,rail:getComputedStyle(body.querySelector('.rail')).display,art:getComputedStyle(body.querySelector('.hero-art')).display,guide:getComputedStyle(body.querySelector('#reading-guide-bar')).display,motion:getComputedStyle(body.querySelector('.demo-motion span')).animationName,link:getComputedStyle(body.querySelector('.button-link')).textDecorationLine,button:body.querySelector('button').getBoundingClientRect().height,align:getComputedStyle(body.querySelector('.demo-wide-copy')).textAlign,lineLength:getComputedStyle(body.querySelector('.demo-wide-copy')).maxInlineSize}));
   assert.match(sample.font,/Arial/);assert.equal(sample.rail,'none');assert.equal(sample.art,'none');assert.equal(sample.guide,'block');assert.equal(sample.motion,'none');assert.equal(sample.link,'underline');assert.ok(sample.button>=54);assert.match(sample.align,/^(left|start)$/);assert.notEqual(sample.lineLength,'none');
   fs.mkdirSync(path.join(__dirname,'../test-results'),{recursive:true});await signUp.screenshot({path:path.join(__dirname,'../test-results/registration-preferences.png'),fullPage:true});
   await signUp.locator('form[data-action=register] [name=name]').fill('Cuenta nueva');await signUp.locator('form[data-action=register] [name=email]').fill('new@example.test');await signUp.locator('form[data-action=register] [name=password]').fill('Password-test-12345');
+  // Switching language on #register must preserve typed fields and selected preferences
+  await signUp.locator('[data-lang="en"]').click();
+  await signUp.waitForFunction(()=>document.documentElement.lang==='en'&&document.querySelector('form[data-action=register] [name=name]')?.value==='Cuenta nueva');
+  assert.equal(await signUp.locator('[name=prefTheme]').inputValue(),'dark-contrast');
+  assert.equal(await signUp.locator('[name="pref-reading-guide"]').isChecked(),true);
+  await signUp.locator('[data-lang="es"]').click();
+  await signUp.waitForFunction(()=>document.documentElement.lang==='es'&&document.querySelector('form[data-action=register] [name=name]')?.value==='Cuenta nueva');
   await signUp.locator('form[data-action=register] button:not([type=button])').click();await signUp.getByRole('heading',{name:'Hola, Cuenta nueva.',exact:true}).waitFor();
   const savedPreferences=(await (await signUp.request.get(base+'/api/me')).json()).preferences;
   assert.equal(savedPreferences.theme,'dark-contrast');assert.equal(savedPreferences.textScale,'150');
@@ -97,6 +131,10 @@ const {chromium}=require('playwright');
   await accountPage.locator('#logout').click();await accountPage.waitForFunction(()=>location.hash==='#home'&&!!document.querySelector('body.public-site .hero'));await accountPage.goto(base+'/#login');await accountPage.locator('form[data-action=login]').waitFor();
   await accountPage.locator('form[data-action=login] [name=email]').fill('other@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button').click();
   await accountPage.getByRole('heading',{name:'Hello, Otra.',exact:true}).waitFor();assert.equal(await accountPage.locator('body.dark-contrast').count(),1);assert.equal(await accountPage.locator('body.text-scale-150').count(),0);assert.equal(await accountPage.locator('html[lang=en]').count(),1);
+  // Logging out in English resets visual theme but preserves English language & toast
+  await accountPage.locator('#logout').click();await accountPage.waitForFunction(()=>location.hash==='#home'&&!document.body.classList.contains('dark-contrast'));
+  assert.equal(await accountPage.locator('html[lang=en]').count(),1);
+  assert.equal(await accountPage.locator('#status-text').textContent(),'Signed out.');
   await accountPage.close();
   fs.mkdirSync(path.join(__dirname,'../test-results'),{recursive:true});await page.screenshot({path:path.join(__dirname,'../test-results/public-home.png'),fullPage:true});
   await page.goto(base+'/#jobs');await page.locator('[data-public-detail]').first().waitFor();await page.locator('[data-public-detail]').first().click();await page.getByRole('dialog').waitFor();assert.equal(await page.locator('#opportunity a[href="#login"]').count(),1);await page.locator('#close-opportunity').click();
@@ -131,7 +169,9 @@ const {chromium}=require('playwright');
   await page.locator('#confirm-dialog[open]').waitFor();assert.equal(await page.locator('#confirm-title:focus').count(),1);
   await page.locator('#confirm-cancel').click();assert.equal(await page.locator('#confirm-dialog[open]').count(),0);
   await page.locator('aside [data-view=messages]').click();await page.getByRole('heading',{name:'Conversación',exact:true}).waitFor();
-  await page.locator('#access-link').click();await page.getByRole('heading',{name:'Cómo uso la plataforma',exact:true}).waitFor();
+  assert.equal(await page.locator('#access-link').isVisible(),false);
+  await page.locator('aside [data-view=preferences]').click();await page.getByRole('heading',{name:'Ajustes de accesibilidad',exact:true}).waitFor();
+  assert.equal((await page.locator('#access-description').textContent()).includes('en este navegador'),false);
   await page.locator('#content:focus').waitFor();await page.screenshot({path:path.join(__dirname,'../test-results/account-preferences.png'),fullPage:true});
   assert.equal(await page.locator('[data-preference]').count(),11);
   assert.deepEqual(await page.locator('[data-preference]').evaluateAll(els=>els.map(el=>el.dataset.preference).sort()),registrationOptions);
@@ -176,7 +216,7 @@ const {chromium}=require('playwright');
   await page.locator('[data-lang="en"]').click();
   await page.waitForFunction(()=>document.documentElement.lang==='en'&&document.querySelector('#content h1')?.textContent==='Messages');
   assert.equal(await page.locator('#logout').textContent(),'Sign out');
-  assert.equal(await page.locator('#access-link').textContent(),'Adapt this page');
+  assert.equal(await page.locator('#access-link').textContent(),'Accessibility settings');
   assert.equal((await company('me')).data.preferences.lang,'en');
   await page.locator('[data-lang="es"]').click();
   await page.waitForFunction(()=>document.documentElement.lang==='es'&&document.querySelector('#content h1')?.textContent==='Mensajes');
