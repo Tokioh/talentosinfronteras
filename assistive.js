@@ -259,7 +259,7 @@ function openA11yHelp(){
   <ul>
    <li><strong>Tab / Shift+Tab:</strong> move forward or backward through links, buttons, and fields.</li>
    <li><strong>Enter or Space:</strong> activate buttons, checkboxes, and open job details.</li>
-   <li><strong>Escape:</strong> close a dialog and return focus to the previous control.</li>
+   <li><strong>Escape:</strong> close the accessibility widget or any dialog and return focus to the previous control.</li>
    <li><strong>Skip links:</strong> at the start of every page you can jump directly to main content or accessibility preferences.</li>
   </ul>
   <h3>Built-in tools by need</h3>
@@ -274,7 +274,7 @@ function openA11yHelp(){
   <ul>
    <li><strong>Tab / Mayús+Tab:</strong> avanzar o retroceder entre enlaces, botones y campos.</li>
    <li><strong>Enter o Espacio:</strong> activar botones, casillas y abrir detalles de vacantes.</li>
-   <li><strong>Escape:</strong> cerrar un diálogo y devolver el foco al control anterior.</li>
+   <li><strong>Escape:</strong> cerrar el widget de accesibilidad o cualquier diálogo y devolver el foco al control anterior.</li>
    <li><strong>Enlaces de salto:</strong> al inicio de cada página puedes saltar directo al contenido principal o a las preferencias de accesibilidad.</li>
   </ul>
   <h3>Herramientas integradas por necesidad</h3>

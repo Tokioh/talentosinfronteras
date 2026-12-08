@@ -63,6 +63,18 @@ function applyStaticI18n(){
  setAttr('.public-nav','aria-label',tr('Navegación pública','Public navigation'));
  setAttr('aside nav','aria-label',tr('Navegación principal','Main navigation'));
  set('#access-link',tr('Ajustes de accesibilidad','Accessibility settings'));
+ setAttr('.access-widget','aria-label',tr('Herramientas de accesibilidad','Accessibility tools'));
+ set('.access-fab-label',tr('Accesibilidad','Accessibility'));
+ set('.access-widget .access-kicker',tr('A TU MANERA','YOUR WAY'));
+ set('#access-drawer-title',tr('Preferencias de accesibilidad','Accessibility preferences'));
+ set('#access-drawer-description',tr('Elige una opción rápida o personaliza cada ajuste.','Pick a quick option or customize each setting.'));
+ setAttr('#close-access-drawer','aria-label',tr('Cerrar preferencias de accesibilidad','Close accessibility preferences'));
+ set('#drawer-presets-heading',tr('Opciones rápidas','Quick options'));
+ set('#drawer-footer-note',tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'));
+ set('#drawer-open-preferences',tr('Abrir página completa','Open full page'));
+ set('#drawer-aac-tool',tr('Comunicador Texto a Voz','Text-to-Speech Communicator'));
+ set('#drawer-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
+ set('#drawer-reset-preferences',tr('Restablecer preferencias','Reset preferences'));
  set('footer>span',tr('Los registros se guardan en el servidor. Tú decides qué ajustes compartir. Los mensajes se entregan dentro del portal.','Records are saved on the server. You decide which accommodations to share. Messages are delivered inside the portal.'));
  set('#footer-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
  const topLink=document.querySelector('#back-to-top');

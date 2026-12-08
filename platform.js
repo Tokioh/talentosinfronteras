@@ -536,52 +536,51 @@ function renderPreferencesView(){
  mountPreferencePreview(settingsPreview,()=>visual);
  renderPreferenceControls();applyPreferences();
 }
-function renderPreferenceControls(){
- if(!$('#access-presets'))return;
+function renderPreferenceSurface({presetsEl,quickEl,optionsEl,presetAttr,prefAttr,themeId,scaleId,readId,stopId,rateId,aacId,helpId,resetId}){
+ if(!presetsEl||!quickEl||!optionsEl)return;
  const presets=getAccessPresets();
- $('#access-presets').innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" data-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span class="preset-title">${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
- $('#access-quick-controls').innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="pref-theme"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro','Dark high contrast'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta azul y ámbar','Blue and amber palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="pref-scale"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="read-page-btn">${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="stop-page-speech">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="speech-rate">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="speech-rate" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
- $('#preference-options').innerHTML=getPreferenceGroups().map(([legend,items])=>`<fieldset class="access-group"><legend>${esc(legend)}</legend><div class="access-options">${items.map(([key,label,desc])=>`<label class="access-option"><input type="checkbox" data-preference="${key}"><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('');
- $('#read-page-btn').onclick=()=>SpeechTool.speak($('#content')?.innerText||'');
- $('#stop-page-speech').onclick=()=>{SpeechTool.stop();say(tr('Lectura en voz alta detenida.','Read aloud stopped.'))};
- $('#speech-rate').onchange=e=>{SpeechTool.rate=Number(e.target.value)||1;say(tr(`Velocidad de lectura ajustada a ${SpeechTool.rate}x.`,`Reading speed set to ${SpeechTool.rate}x.`))};
- document.querySelectorAll('[data-preset]').forEach(btn=>btn.onclick=()=>{
-  const id=btn.dataset.preset,preset=getAccessPresets()[id];if(!preset)return;
+ presetsEl.innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" ${presetAttr}="${id}" aria-pressed="${String(activePresetId===id)}"><span class="preset-title">${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
+ quickEl.innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="${themeId}"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro','Dark high contrast'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta azul y ámbar','Blue and amber palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="${scaleId}"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="${readId}">${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="${stopId}">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="${rateId}">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="${rateId}" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
+ optionsEl.innerHTML=getPreferenceGroups().map(([legend,items])=>`<fieldset class="access-group"><legend>${esc(legend)}</legend><div class="access-options">${items.map(([key,label,desc])=>`<label class="access-option"><input type="checkbox" ${prefAttr}="${key}"><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('');
+ $('#'+readId).onclick=()=>SpeechTool.speak($('#content')?.innerText||'');
+ $('#'+stopId).onclick=()=>{SpeechTool.stop();say(tr('Lectura en voz alta detenida.','Read aloud stopped.'))};
+ $('#'+rateId).onchange=e=>{SpeechTool.rate=Number(e.target.value)||1;document.querySelectorAll('#speech-rate,#drawer-speech-rate').forEach(s=>s.value=String(SpeechTool.rate));say(tr(`Velocidad de lectura ajustada a ${SpeechTool.rate}x.`,`Reading speed set to ${SpeechTool.rate}x.`))};
+ presetsEl.querySelectorAll(`[${presetAttr}]`).forEach(btn=>btn.onclick=()=>{
+  const id=btn.getAttribute(presetAttr),preset=getAccessPresets()[id];if(!preset)return;
   if(activePresetId===id){
    activePresetId='';
    visual={lang:currentLang};
-   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
    savePreferences(tr(`Perfil «${preset.label}» desactivado.`,`Profile "${preset.label}" disabled.`));
    return;
   }
   activePresetId=id;
   if(id==='deaf')SpeechTool.stop();
   visual={...preset.prefs,preset:id,lang:currentLang};
-  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
   savePreferences(tr(`Perfil rápido «${preset.label}» aplicado.`,`Quick preset "${preset.label}" applied.`));
  });
- $('#pref-theme').onchange=e=>{
+ $('#'+themeId).onchange=e=>{
   const val=e.target.value;activePresetId='';delete visual.preset;
   visual.theme=val;visual.contrast=val==='contrast';
-  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
   savePreferences(`${tr('Tema visual','Visual theme')}: ${e.target.selectedOptions[0].textContent}.`);
  };
- $('#pref-scale').onchange=e=>{
+ $('#'+scaleId).onchange=e=>{
   const val=e.target.value;activePresetId='';delete visual.preset;
   visual.textScale=val;visual.large=val!=='100';
-  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
   savePreferences(`${tr('Tamaño de texto','Text size')}: ${e.target.selectedOptions[0].textContent}.`);
  };
- for(const el of document.querySelectorAll('[data-preference]'))el.onchange=()=>{
-  const key=el.dataset.preference;activePresetId='';delete visual.preset;
+ optionsEl.querySelectorAll(`[${prefAttr}]`).forEach(el=>el.onchange=()=>{
+  const key=el.getAttribute(prefAttr);activePresetId='';delete visual.preset;
   visual[key]=el.checked;
-  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));
   const label=el.closest('label').querySelector('strong').textContent;
   savePreferences(`${label}: ${el.checked?tr('activado','enabled'):tr('desactivado','disabled')}.`);
- };
- $('#open-aac-tool').onclick=()=>openAacDialog(null);
- $('#open-a11y-help').onclick=()=>openA11yHelp();
- $('#reset-preferences').onclick=()=>{activePresetId='';visual={lang:currentLang};document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
+ });
+ if($('#'+aacId))$('#'+aacId).onclick=()=>openAacDialog(null);
+ if($('#'+helpId))$('#'+helpId).onclick=()=>openA11yHelp();
+ if($('#'+resetId))$('#'+resetId).onclick=()=>{activePresetId='';visual={lang:currentLang};savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
+}
+function renderPreferenceControls(){
+ renderPreferenceSurface({presetsEl:$('#access-presets'),quickEl:$('#access-quick-controls'),optionsEl:$('#preference-options'),presetAttr:'data-preset',prefAttr:'data-preference',themeId:'pref-theme',scaleId:'pref-scale',readId:'read-page-btn',stopId:'stop-page-speech',rateId:'speech-rate',aacId:'open-aac-tool',helpId:'open-a11y-help',resetId:'reset-preferences'});
+ renderPreferenceSurface({presetsEl:$('#drawer-presets'),quickEl:$('#drawer-quick-controls'),optionsEl:$('#drawer-preference-options'),presetAttr:'data-drawer-preset',prefAttr:'data-drawer-preference',themeId:'drawer-theme',scaleId:'drawer-scale',readId:'drawer-read-page-btn',stopId:'drawer-stop-page-speech',rateId:'drawer-speech-rate',aacId:'drawer-aac-tool',helpId:'drawer-a11y-help',resetId:'drawer-reset-preferences'});
 }
 function applyPreferences(){
  const theme=visual.theme||(visual.contrast?'contrast':'default');
@@ -591,16 +590,20 @@ function applyPreferences(){
  document.body.classList.toggle('large',scale==='125');
  document.body.classList.toggle('text-scale-150',scale==='150');
  document.body.classList.toggle('preset-deaf',activePresetId==='deaf');
- if($('#pref-theme'))$('#pref-theme').value=THEME_CLASSES.includes(theme)?theme:'default';
- if($('#pref-scale'))$('#pref-scale').value=['100','125','150'].includes(scale)?scale:'100';
+ for(const key of GRANULAR_PREFERENCES){
+  const system=key==='reduce-motion'&&systemMotion.matches;
+  document.body.classList.toggle(key,system||visual[key]===true);
+ }
+ for(const sel of ['#pref-theme','#drawer-theme']){const el=$(sel);if(el)el.value=THEME_CLASSES.includes(theme)?theme:'default'}
+ for(const sel of ['#pref-scale','#drawer-scale']){const el=$(sel);if(el)el.value=['100','125','150'].includes(scale)?scale:'100'}
  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===activePresetId)));
- for(const el of document.querySelectorAll('[data-preference]')){
-  const key=el.dataset.preference;
+ document.querySelectorAll('[data-drawer-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.drawerPreset===activePresetId)));
+ for(const el of document.querySelectorAll('[data-preference],[data-drawer-preference]')){
+  const key=el.dataset.preference||el.dataset.drawerPreference;
   const system=key==='reduce-motion'&&systemMotion.matches;
   const checked=system||visual[key]===true;
   el.checked=checked;el.disabled=system;
   if(key==='reduce-motion')el.closest('label').querySelector('small').textContent=system?tr('Activado automáticamente por la preferencia de tu sistema operativo.','Automatically enabled by your operating system preference.'):tr('Desactiva animaciones y transiciones.','Turns off animations and transitions.');
-  document.body.classList.toggle(key,checked);
  }
 }
 function syncPreferencesFromAccount(){
@@ -655,6 +658,38 @@ window.addEventListener('resize',()=>{
   if($('#settings-preview'))updatePreferencePreview($('#settings-preview'),visual);
  });
 });
+let accessCloseTimer=null;
+function setAccessDrawer(open,{restoreFocus=true}={}){
+ const panel=$('#access-drawer'),btn=$('#access-button');if(!panel||!btn)return;
+ if(accessCloseTimer){clearTimeout(accessCloseTimer);accessCloseTimer=null}
+ const instant=document.body.classList.contains('reduce-motion')||systemMotion.matches;
+ btn.setAttribute('aria-expanded',String(open));
+ if(open){
+  panel.classList.remove('is-closing');
+  panel.hidden=false;panel.inert=false;
+  void panel.offsetWidth;
+  panel.classList.add('is-open');
+  $('#access-drawer-title')?.focus();
+ }else{
+  panel.classList.remove('is-open');
+  panel.inert=true;
+  if(instant||panel.hidden){panel.classList.remove('is-closing');panel.hidden=true}
+  else{panel.classList.add('is-closing');accessCloseTimer=setTimeout(()=>{panel.hidden=true;panel.classList.remove('is-closing');accessCloseTimer=null},180)}
+  if(restoreFocus)btn.focus();
+ }
+}
+if($('#access-drawer'))$('#access-drawer').inert=true;
+$('#access-button')?.addEventListener('click',()=>setAccessDrawer($('#access-button').getAttribute('aria-expanded')!=='true'));
+$('#close-access-drawer')?.addEventListener('click',()=>setAccessDrawer(false));
+$('#drawer-open-preferences')?.addEventListener('click',()=>setAccessDrawer(false,{restoreFocus:false}));
+$('#access-drawer')?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();setAccessDrawer(false)}});
+$('#access-button')?.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#access-button').getAttribute('aria-expanded')==='true'){e.preventDefault();setAccessDrawer(false)}});
+document.addEventListener('click',e=>{
+ if($('#access-button')?.getAttribute('aria-expanded')!=='true')return;
+ if(document.querySelector('dialog[open]'))return;
+ if(e.target.closest('.access-widget')||e.target.closest('#status')||e.target.closest('dialog'))return;
+ setAccessDrawer(false,{restoreFocus:false});
+});
 $('#skip-preferences')?.addEventListener('click',()=>{if(location.hash==='#preferences')$('#content').focus();else location.hash='#preferences'});
 $('#footer-a11y-help').onclick=()=>openA11yHelp();
 $('#back-to-top').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:document.body.classList.contains('reduce-motion')||systemMotion.matches?'auto':'smooth'});$('#content').focus()};
@@ -671,5 +706,6 @@ async function savePreferences(announcement){
  say((announcement?announcement+' ':'')+suffix);
 }
 applyStaticI18n();
+renderPreferenceControls();
 applyPreferences();
 Promise.all([api('me'),api('demo-accounts').catch(()=>[])]).then(([user,accounts])=>{me=user;demoAccounts=accounts;syncPreferencesFromAccount();if(!location.hash)view=me?'dashboard':'home';return render().then(applyPreferences)}).catch(e=>say(tr('No se pudo conectar al servidor: ','Could not connect to server: ')+e.message));

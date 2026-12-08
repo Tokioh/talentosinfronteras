@@ -68,6 +68,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     await page.waitForFunction(()=>document.documentElement.lang==='en');
     await audit(page,role,'english-mode');
     await audit(page,role,'english-preferences');
+    await page.locator('#access-button').click();await page.waitForTimeout(220);
+    await audit(page,role,'english-access-widget');
+    await page.locator('#close-access-drawer').click();await page.waitForTimeout(220);
     for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`English reflow a ${width}px`)}
     await page.setViewportSize({width:1280,height:900});
     await page.locator('[data-lang="es"]').click();
