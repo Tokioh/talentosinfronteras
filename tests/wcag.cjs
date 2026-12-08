@@ -23,7 +23,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     await audit(page,role,route);
     if(route==='register'||route==='preferences')await auditPreview(page,role,route,route==='register'?'#registration-preview':'#settings-preview');
     if(role==='public'&&route==='login'){
-     await page.locator('form[data-action=login] button').click();
+     await page.locator('form[data-action=login] button:not([type=button])').click();
      assert.equal(await page.locator('.form-errors:focus').count(),1);
      assert.equal(await page.locator('[aria-invalid=true]').count(),2);
      await page.locator('.form-errors a').first().click();assert.equal(await page.locator('[name=email]:focus').count(),1);

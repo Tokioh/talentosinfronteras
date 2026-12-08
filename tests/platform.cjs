@@ -113,6 +113,14 @@ const {chromium}=require('playwright');
   assert.match(sample.font,/Arial/);assert.equal(sample.rail,'none');assert.equal(sample.art,'none');assert.equal(sample.guide,'block');assert.equal(sample.motion,'none');assert.equal(sample.link,'underline');assert.ok(sample.button>=54);assert.match(sample.align,/^(left|start)$/);assert.notEqual(sample.lineLength,'none');
   fs.mkdirSync(path.join(__dirname,'../test-results'),{recursive:true});await signUp.screenshot({path:path.join(__dirname,'../test-results/registration-preferences.png'),fullPage:true});
   await signUp.locator('form[data-action=register] [name=name]').fill('Cuenta nueva');await signUp.locator('form[data-action=register] [name=email]').fill('new@example.test');await signUp.locator('form[data-action=register] [name=password]').fill('Password-test-12345');
+  // Toggle password visibility SVG button on #register
+  assert.equal(await signUp.locator('[data-toggle-password] svg').count(),1);
+  assert.equal(await signUp.locator('form[data-action=register] [name=password]').getAttribute('type'),'password');
+  await signUp.locator('[data-toggle-password]').click();
+  assert.equal(await signUp.locator('form[data-action=register] [name=password]').getAttribute('type'),'text');
+  assert.equal(await signUp.locator('[data-toggle-password]').getAttribute('aria-pressed'),'true');
+  await signUp.locator('[data-toggle-password]').click();
+  assert.equal(await signUp.locator('form[data-action=register] [name=password]').getAttribute('type'),'password');
   // Switching language on #register must preserve typed fields and selected preferences
   await signUp.locator('[data-lang="en"]').click();
   await signUp.waitForFunction(()=>document.documentElement.lang==='en'&&document.querySelector('form[data-action=register] [name=name]')?.value==='Cuenta nueva');
@@ -126,10 +134,10 @@ const {chromium}=require('playwright');
   for(const key of registrationOptions)assert.equal(savedPreferences[key],true);
   assert.equal(await signUp.locator('body.dark-contrast').count(),1);assert.deepEqual(signUpErrors,[]);await signUp.close();
   const accountPage=await browser.newPage();await accountPage.goto(base+'/#login');
-  await accountPage.locator('form[data-action=login] [name=email]').fill('candidate@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button').click();
+  await accountPage.locator('form[data-action=login] [name=email]').fill('candidate@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button:not([type=button])').click();
   await accountPage.getByRole('heading',{name:'Hola, Candidata.',exact:true}).waitFor();assert.equal(await accountPage.locator('body.contrast.text-scale-150').count(),1);
   await accountPage.locator('#logout').click();await accountPage.waitForFunction(()=>location.hash==='#home'&&!!document.querySelector('body.public-site .hero'));await accountPage.goto(base+'/#login');await accountPage.locator('form[data-action=login]').waitFor();
-  await accountPage.locator('form[data-action=login] [name=email]').fill('other@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button').click();
+  await accountPage.locator('form[data-action=login] [name=email]').fill('other@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button:not([type=button])').click();
   await accountPage.getByRole('heading',{name:'Hello, Otra.',exact:true}).waitFor();assert.equal(await accountPage.locator('body.dark-contrast').count(),1);assert.equal(await accountPage.locator('body.text-scale-150').count(),0);assert.equal(await accountPage.locator('html[lang=en]').count(),1);
   // Logging out in English resets visual theme but preserves English language & toast
   await accountPage.locator('#logout').click();await accountPage.waitForFunction(()=>location.hash==='#home'&&!document.body.classList.contains('dark-contrast'));
@@ -154,7 +162,7 @@ const {chromium}=require('playwright');
   fs.mkdirSync(path.join(__dirname,'../test-results'),{recursive:true});await page.screenshot({path:path.join(__dirname,'../test-results/login-demo-accounts.png'),fullPage:true});
   assert.equal(await page.locator('.shell aside .brand').count(),1);
   assert.equal(await page.locator('form[data-action=login]').count(),1);
-  await page.locator('form[data-action=login] [name=email]').fill('company@example.test');await page.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await page.locator('form[data-action=login] button').click();
+  await page.locator('form[data-action=login] [name=email]').fill('company@example.test');await page.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await page.locator('form[data-action=login] button:not([type=button])').click();
   await page.getByRole('heading',{name:'Hola, Empresa real.',exact:true}).waitFor();
   assert.equal(await page.locator('aside [href="#adjustments"]').count(),0);
   assert.equal(await page.locator('aside [href="#preferences"]').count(),1);

@@ -79,6 +79,20 @@ body.warm-theme .adjust-group,body.warm-theme .conditions-group{background:#fbf6
 .auth-layout details{margin-bottom:0}
 .auth-layout form{margin:0}
 .auth-layout .actions button{width:100%}
+.password-wrap{display:flex;align-items:stretch;gap:6px;min-width:0}
+.password-wrap input{flex:1;min-width:0}
+.password-toggle{flex:none;display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:8px 10px;border:1px solid #acbdb3;border-radius:8px;background:#fff;color:var(--ink)}
+.password-toggle:hover{border-color:var(--green);background:#f0f7f3;filter:none}
+.password-toggle[aria-pressed=true]{border-color:var(--green);background:#e3f0e7;color:#124b3e}
+.password-toggle .eye-icon{display:block;width:20px;height:20px}
+body.large-targets .password-toggle{min-width:54px;min-height:54px}
+body.contrast .password-toggle{background:#fff!important;color:#000!important;border-color:#000!important}
+body.contrast .password-toggle[aria-pressed=true]{background:#004b2c!important;color:#fff!important}
+body.dark-contrast .password-toggle{background:#0b100f!important;color:#fff!important;border-color:#9fb5ac!important}
+body.dark-contrast .password-toggle[aria-pressed=true]{background:#203830!important;border-color:#7ee3bd!important;color:#7ee3bd!important}
+body.warm-theme .password-toggle{background:#fffdf8;color:#221b13;border-color:#8f7e66}
+body.colorblind-safe .password-toggle{background:#fff;color:#005a9c;border-color:#005a9c}
+body.colorblind-safe .password-toggle[aria-pressed=true]{background:#e4f0fa;color:#003b66}
 #preference-options{margin:24px 0}
 .access-footer{margin-top:24px}
 .job .job-actions{margin-top:18px}

@@ -74,7 +74,16 @@ $('#confirm-dialog').addEventListener('cancel',e=>{e.preventDefault();finishConf
 const heading=(eyebrow,title,description)=>`<div class="intro-heading"><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p class="lead">${description}</p></div>`;
 const hero=()=>`<section class="hero"><div><span class="eyebrow">${esc(tr('El siguiente paso empieza contigo','Your next step starts with you'))}</span><h1>${esc(tr('Hay un lugar para tu talento.','There is a place for your talent.'))}</h1><p class="lead">${esc(tr('Encuentra oportunidades que conectan con lo que sabes hacer y con las condiciones que necesitas para dar lo mejor.','Find opportunities that match what you can do and the workplace conditions you need to thrive.'))}</p><a class="text" href="#${me?'profile':'jobs'}">${esc(me?tr('Completar mi perfil','Complete my profile'):tr('Explorar oportunidades','Explore opportunities'))} <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"><span>↗</span><small>${esc(tr('Habilidades que abren puertas','Skills that open doors'))}</small></div></section>`;
 async function api(url,method='GET',body){const r=await fetch('/api/'+url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Error(data.error||tr('Error de conexión','Connection error'));return data}
-const field=(name,label,value='',type='text')=>`<label class="field"><span>${label} <span aria-hidden="true">*</span></span><input name="${name}" type="${type}" value="${esc(value)}" autocomplete="${type==='password'?'current-password':type==='email'?'email':name==='name'?'name':'off'}" required maxlength="${type==='password'?200:name==='title'?120:name==='name'?90:type==='email'?254:4000}"></label>`;
+const EYE_OPEN_SVG='<svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_CLOSED_SVG='<svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.7 17.7 0 0 1-3.3 4.4"/><path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+const field=(name,label,value='',type='text')=>{
+ if(type==='password'){
+  const id='platform-field-'+(++fieldId);
+  const showLabel=tr('Mostrar contraseña','Show password');
+  return `<div class="field password-field"><label for="${id}">${label} <span aria-hidden="true">*</span></label><div class="password-wrap"><input id="${id}" name="${name}" type="password" value="${esc(value)}" autocomplete="current-password" required maxlength="200"><button type="button" class="secondary password-toggle" data-toggle-password="${id}" aria-pressed="false" aria-label="${esc(showLabel)}" title="${esc(showLabel)}">${EYE_OPEN_SVG}</button></div></div>`;
+ }
+ return `<label class="field"><span>${label} <span aria-hidden="true">*</span></span><input name="${name}" type="${type}" value="${esc(value)}" autocomplete="${type==='email'?'email':name==='name'?'name':'off'}" required maxlength="${name==='title'?120:name==='name'?90:type==='email'?254:4000}"></label>`;
+};
 const area=(name,label,value='',required=true,dictate=false,example='')=>`<label class="field full"><span>${label}${required?' <span aria-hidden="true">*</span>':''}</span><textarea name="${name}" maxlength="15000" ${required?'required':''} ${dictate?'data-dictate="true"':''}>${esc(value)}</textarea>${example?`<small class="help">${esc(tr('Ejemplo:','Example:'))} ${esc(example)}</small>`:''}</label>`;
 function conditionsFields(existing=''){
  const parts=String(existing||'').split(',').map(s=>s.trim()).filter(Boolean);
@@ -119,7 +128,7 @@ function bindDemoCards(){document.querySelectorAll('[data-demo-account]').forEac
  for(const input of [form.elements.email,form.elements.password]){input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}
  document.querySelectorAll('[data-demo-account]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
  say(tr('Datos de '+account.name+' completados. Pulsa «Entrar a mi espacio» para continuar.','Credentials for '+account.name+' filled in. Click "Sign in to my space" to continue.'));
- form.querySelector('button').focus();
+ form.querySelector('button[type=submit],button:not([type])')?.focus();
 })}
 const formDrafts=new Map();
 const draftActions=new Set(['profile','adjustments','job','edit-job','message','review']);
@@ -144,14 +153,14 @@ function validateForm(form){
  for(const input of form.querySelectorAll('input,textarea,select')){
   input.removeAttribute('aria-invalid');document.getElementById(input.id+'-error')?.remove();
   const description=(input.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==input.id+'-error').join(' ');if(description)input.setAttribute('aria-describedby',description);else input.removeAttribute('aria-describedby');
-  let message='';const label=input.closest('label')?.childNodes[0]?.textContent.trim().replace(/\s*\*$/,'')||tr('Este campo','This field');
+  let message='';const label=(input.labels?.[0]?.textContent||input.closest('label')?.childNodes[0]?.textContent||'').trim().replace(/\s*\*$/,'')||tr('Este campo','This field');
   if(input.required&&!input.value.trim())message=label+tr(': completa este campo.',': please complete this field.');
   else if(input.validity.typeMismatch)message=label+tr(': introduce un formato válido.',': enter a valid format.');
   else if(input.minLength>0&&input.value.length<input.minLength)message=label+tr(': escribe al menos '+input.minLength+' caracteres.',': enter at least '+input.minLength+' characters.');
   else if(input.maxLength>0&&input.value.length>input.maxLength)message=label+tr(': el máximo es '+input.maxLength+' caracteres.',': maximum length is '+input.maxLength+' characters.');
   else if((input.name==='portfolio'||input.name==='mediaLink')&&input.value.trim()&&!/^https?:\/\//i.test(input.value.trim()))message=label+tr(': usa una dirección que empiece por https:// o http://.',': use a URL starting with https:// or http://.');
   else if(input.name==='skills'&&input.required&&!input.value.split(',').some(s=>s.trim()))message=tr('Competencias: añade al menos una habilidad.','Skills: add at least one skill.');
-  if(message){input.setAttribute('aria-invalid','true');const note=document.createElement('small');note.id=input.id+'-error';note.className='field-error';note.textContent=message;input.after(note);const described=(input.getAttribute('aria-describedby')||'').split(' ').filter(s=>s&&s!==note.id);input.setAttribute('aria-describedby',[...described,note.id].join(' '));errors.push({input,message})}
+  if(message){input.setAttribute('aria-invalid','true');const note=document.createElement('small');note.id=input.id+'-error';note.className='field-error';note.textContent=message;(input.closest('.password-wrap')||input).after(note);const described=(input.getAttribute('aria-describedby')||'').split(' ').filter(s=>s&&s!==note.id);input.setAttribute('aria-describedby',[...described,note.id].join(' '));errors.push({input,message})}
  }
  const firstCondition=form.querySelector('input[name="conditionsCheck"]');
  if(firstCondition&&!collectConditions(form)){
@@ -164,8 +173,19 @@ function validateForm(form){
 function bindForms(){document.querySelectorAll('form:not([data-bound])').forEach(f=>{
  f.dataset.bound='true';f.noValidate=true;
  if(f.querySelector('[required],.conditions-checklist')){const hint=document.createElement('p');hint.className='help required-hint';hint.textContent=tr('Los campos marcados con * son obligatorios.','Fields marked with * are required.');f.prepend(hint)}
- f.querySelectorAll('label').forEach(label=>{if(!label.querySelector('input[type=checkbox]'))label.classList.add('field')});
+ f.querySelectorAll('label').forEach(label=>{if(!label.querySelector('input[type=checkbox]')&&!label.closest('.password-field'))label.classList.add('field')});
  f.querySelectorAll('input,textarea,select').forEach(input=>{if(!input.id)input.id='platform-field-'+(++fieldId)});
+ f.querySelectorAll('[data-toggle-password]').forEach(btn=>{
+  btn.onclick=()=>{
+   const input=document.getElementById(btn.dataset.togglePassword);if(!input)return;
+   const visible=input.type==='password';
+   input.type=visible?'text':'password';
+   const lbl=visible?tr('Ocultar contraseña','Hide password'):tr('Mostrar contraseña','Show password');
+   btn.setAttribute('aria-pressed',String(visible));
+   btn.setAttribute('aria-label',lbl);btn.title=lbl;
+   btn.innerHTML=visible?EYE_CLOSED_SVG:EYE_OPEN_SVG;
+  };
+ });
  if(draftActions.has(f.dataset.action)){
   f.dataset.draftKey=draftKey(f);f.dataset.baseline=JSON.stringify(readFormState(f));const draft=formDrafts.get(f.dataset.draftKey);
   if(draft){
