@@ -101,8 +101,9 @@ body.left-aligned #content :is(p,h1,h2,h3){text-align:start!important}
 /* Multiple skip links */
 .skip-links{position:relative;z-index:120;display:block}
 .skip-links .skip{top:0;transform:translateY(-200%)}
+.skip-links .skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;border:0;overflow:hidden;white-space:nowrap}
 .skip-links button.skip{background:white;color:var(--green);border:1px solid var(--green);border-radius:8px;padding:12px}
-.skip-links .skip:focus{top:10px;transform:none}
+.skip-links .skip:focus{top:10px;transform:none;clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal}
 .skip-links .skip:nth-child(2):focus{top:62px}
 
 /* Preferences are a regular page, reachable before sign-in. */

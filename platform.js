@@ -414,14 +414,28 @@ const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
 const GRANULAR_PREFERENCES=getPreferenceGroups().flatMap(([,items])=>items.map(([key])=>key));
 function previewFrameSource(){
- return `<!doctype html><html lang="${currentLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tr('Muestra de ajustes de accesibilidad','Accessibility settings sample'))}</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/accessibility.css"><link rel="stylesheet" href="/platform.css"><style>
+ const baseHref=location.origin&&location.origin!=='null'?`<base href="${esc(location.origin+'/')}">`:'';
+ return `<!doctype html><html lang="${currentLang}"><head><meta charset="utf-8">${baseHref}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tr('Muestra de ajustes de accesibilidad','Accessibility settings sample'))}</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/accessibility.css"><link rel="stylesheet" href="/platform.css"><style>
  body{min-width:0}.preview-main{padding:18px!important;min-height:0!important}.preview-main .hero{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px;margin:0 0 12px}.preview-main .hero h1{font-size:1.5rem;margin:0 0 8px}.preview-main .hero p{margin:0}.preview-main .hero-art{display:grid;flex:none;width:52px;height:52px;border-radius:50%;background:#d8e9df;border:2px solid #17614f}.preview-main .hero-art:before{content:'✦';display:grid;place-items:center;width:100%;height:100%;font-size:27px;color:#17614f}.preview-main .results-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:12px}.preview-main .job,.preview-main .rail-card{margin:0;padding:14px}.preview-main .job h2{margin:0 0 8px}.preview-main .demo-copy{text-align:center;max-width:none}.preview-main .demo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.preview-main #status{position:static;transform:none;display:block;max-width:none;margin:12px 0 0;box-shadow:none}.preview-main .demo-motion{display:flex;align-items:center;gap:12px;margin-top:12px}.preview-main .demo-motion span{display:inline-block;animation:previewMove 1.5s ease-in-out infinite alternate}@keyframes previewMove{to{transform:translateX(22px)}}body.dark-contrast .preview-main .hero-art{background:#203830;border-color:#7ee3bd}body.dark-contrast .preview-main .hero-art:before{color:#7ee3bd}
  @media(max-width:480px){.preview-main{display:flex;flex-direction:column;padding:6px!important}.preview-main .hero{padding:8px;margin-bottom:6px}.preview-main .hero h1{font-size:1rem!important;line-height:1.3;margin:0}.preview-main .hero p{display:none}.preview-main .hero-art{width:24px;height:24px}.preview-main .hero-art:before{font-size:13px}.preview-main .results-layout{grid-template-columns:1fr;order:1}.preview-main .rail{display:block}.preview-main .demo-wide-copy{order:2}.preview-main .job{display:flex;flex-direction:column;padding:8px}.preview-main .rail-card{padding:10px}.preview-main .job h2{font-size:1rem;line-height:1.2;margin:0 0 4px}.preview-main .job .demo-actions{order:1;gap:4px;margin:4px 0}.preview-main .job .demo-copy{order:2}.preview-main .job #status{order:3}.preview-main .job .demo-motion{order:4}.preview-main .job .demo-actions :is(a,button){padding:5px 7px;font-size:.8rem}}
  </style></head><body><div id="reading-guide-bar" aria-hidden="true"></div><main class="preview-main" aria-label="${esc(tr('Contenido de muestra','Sample content'))}"><section class="hero"><div><h1>${esc(tr('Una oportunidad para ti','An opportunity for you'))}</h1><p>${esc(tr('Prueba cómo se presenta el contenido.','See how the content is presented.'))}</p></div><div class="hero-art" aria-hidden="true"></div></section><p class="demo-wide-copy">${esc(tr('Esta línea de ejemplo ocupa el ancho de la página para que puedas comparar su longitud, alineación y espaciado al activar cada ajuste de lectura.','This sample line spans the page so you can compare its length, alignment, and spacing as you change reading settings.'))}</p><div class="results-layout"><article class="job"><h2>${esc(tr('Analista de soporte','Support analyst'))}</h2><p class="demo-copy">${esc(tr('Lee esta oportunidad con calma. Comprueba el espaciado, la longitud de línea, la tipografía y la alineación del texto antes de guardar tus preferencias.','Read this opportunity at your pace. Check the spacing, line length, font, and text alignment before saving your preferences.'))}</p><div class="demo-actions"><a class="button-link secondary" data-preview-link href="#ejemplo">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button type="button">${esc(tr('Probar foco','Try focus'))}</button></div><div id="status">${esc(tr('Aviso visible de ejemplo','Sample visual alert'))}</div><p class="demo-motion"><span aria-hidden="true">●</span>${esc(tr('Movimiento de ejemplo','Sample movement'))}</p></article><aside class="rail" aria-label="${esc(tr('Panel secundario de muestra','Sample secondary panel'))}"><div class="rail-card"><strong>${esc(tr('Panel secundario','Secondary panel'))}</strong><p>${esc(tr('Se oculta en lectura fácil.','Hidden in easy-read mode.'))}</p></div></aside></div></main></body></html>`;
 }
 function preferencePreviewHtml(id,title,level=3){
  const heading=id==='registration-preview'?tr('Vista previa','Preview'):title;
- return `<div class="preference-preview"><div class="preview-header"><h${level}>${esc(heading)}</h${level}><button type="button" class="secondary preview-toggle" data-toggle-preview="${id}" aria-expanded="true" aria-controls="${id}">${esc(tr('Ocultar vista previa','Hide preview'))}</button></div><p class="help">${esc(tr('Los cambios se muestran aquí. Usa Tab para probar el foco y desplázate dentro para ver más.','Changes appear here. Use Tab to check focus and scroll inside to see more.'))}</p><iframe id="${id}" title="${esc(title)}" srcdoc="${esc(previewFrameSource())}"></iframe></div>`;
+ return `<div class="preference-preview"><div class="preview-header"><h${level}>${esc(heading)}</h${level}><button type="button" class="secondary preview-toggle" data-toggle-preview="${id}" aria-expanded="true" aria-controls="${id}">${esc(tr('Ocultar vista previa','Hide preview'))}</button></div><p class="help">${esc(tr('Los cambios se muestran aquí. Usa Tab para probar el foco y desplázate dentro para ver más.','Changes appear here. Use Tab to check focus and scroll inside to see more.'))}</p><iframe id="${id}" title="${esc(title)}"></iframe></div>`;
+}
+function mountPreferencePreview(frame,getPrefs){
+ if(!frame)return;
+ const doc=frame.contentDocument;
+ if(doc&&(!doc.body||!doc.body.querySelector('.results-layout')||doc.documentElement.lang!==currentLang)){
+  try{
+   doc.open();doc.write(previewFrameSource());doc.close();
+   doc.querySelectorAll('link[rel="stylesheet"]').forEach(link=>link.addEventListener('load',()=>updatePreferencePreview(frame,getPrefs()),{once:true}));
+  }catch{
+   frame.srcdoc=previewFrameSource();
+  }
+ }
+ updatePreferencePreview(frame,getPrefs());
 }
 function bindPreviewToggles(root=document){
  root.querySelectorAll('[data-toggle-preview]').forEach(btn=>{
@@ -441,16 +455,26 @@ function updatePreferencePreview(frame,prefs){
  if(!frame)return;
  const theme=prefs.theme||(prefs.contrast?'contrast':'default'),scale=String(prefs.textScale||(prefs.large?'125':'100'));
  frame.dataset.theme=theme;frame.dataset.scale=scale;
- const doc=frame.contentDocument,body=doc?.body;if(!body||!body.querySelector('.results-layout'))return;
- body.className=[theme!=='default'?theme:'',scale==='125'?'large':scale==='150'?'text-scale-150':'',...GRANULAR_PREFERENCES.filter(key=>prefs[key]===true||(key==='reduce-motion'&&systemMotion.matches)),prefs.preset==='deaf'?'preset-deaf':''].filter(Boolean).join(' ');
- doc.documentElement.lang=currentLang;
- if(typeof initReadingGuide==='function')initReadingGuide(doc);
- const sampleLink=body.querySelector('[data-preview-link]');
+ const doc=frame.contentDocument,body=doc?.body;
+ if(!body||!body.querySelector('.results-layout')){
+  if(doc&&frame.dataset.mounting!=='true'){
+   frame.dataset.mounting='true';
+   try{doc.open();doc.write(previewFrameSource());doc.close()}catch{}
+   frame.dataset.mounting='';
+  }
+  const retryBody=frame.contentDocument?.body;
+  if(!retryBody||!retryBody.querySelector('.results-layout'))return;
+ }
+ const activeDoc=frame.contentDocument,activeBody=activeDoc.body;
+ activeBody.className=[theme!=='default'?theme:'',scale==='125'?'large':scale==='150'?'text-scale-150':'',...GRANULAR_PREFERENCES.filter(key=>prefs[key]===true||(key==='reduce-motion'&&systemMotion.matches)),prefs.preset==='deaf'?'preset-deaf':''].filter(Boolean).join(' ');
+ activeDoc.documentElement.lang=currentLang;
+ if(typeof initReadingGuide==='function')initReadingGuide(activeDoc);
+ const sampleLink=activeBody.querySelector('[data-preview-link]');
  if(sampleLink)sampleLink.onclick=event=>event.preventDefault();
  if(frame.hidden)return;
  const registration=frame.id==='registration-preview';
  const limit=innerWidth<=900?Math.min(210,Math.max(160,innerHeight*.25)):(registration?Math.min(380,Math.max(340,innerHeight-410)):Math.min(460,Math.max(360,innerHeight-280)));
- frame.style.height=Math.min(Math.max(body.scrollHeight+4,innerWidth<=900?160:340),limit)+'px';
+ frame.style.height=Math.min(Math.max(activeBody.scrollHeight+4,innerWidth<=900?160:340),limit)+'px';
 }
 function registrationPreferencesHtml(){
  const theme=visual.theme||(visual.contrast?'contrast':'default'),scale=String(visual.textScale||(visual.large?'125':'100'));
@@ -500,14 +524,16 @@ function bindRegistrationPreferences(){
  });
  bindPreviewToggles(f);
  preview.addEventListener('load',update);
- update();
+ mountPreferencePreview(preview,()=>collectRegistrationPreferences(f));
 }
 function renderPreferencesView(){
  $('#content').innerHTML=heading(tr('A tu manera','Your way'),tr('Ajustes de accesibilidad','Accessibility settings'),tr('Estas preferencias solo cambian cómo ves y usas este sitio. No se comparten con las empresas ni son ajustes para el puesto de trabajo.','These preferences only change how you see and use this site. They are not shared with employers or workplace accommodations.'))+`
  <section id="access-panel" aria-labelledby="access-title"><div class="access-inner"><div class="access-heading"><div><h2 id="access-title">${esc(tr('Opciones disponibles','Available options'))}</h2><p id="access-description">${esc(me?tr('Los cambios se guardan solo en tu cuenta y se aplican al iniciar sesión.','Changes are saved only to your account and apply when you sign in.'):tr('Puedes adaptar la página antes de crear una cuenta. Los cambios se guardan en este navegador.','You can adapt the page before creating an account. Changes are saved in this browser.'))}</p></div></div>
  <div class="access-body"><div class="preferences-layout"><div class="preferences-controls"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div><div id="preference-options" class="access-groups"></div></div><div class="preferences-preview-column">${preferencePreviewHtml('settings-preview',tr('Vista previa de tus preferencias','Preview of your preferences'))}</div></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
  bindPreviewToggles($('#access-panel'));
- $('#settings-preview').addEventListener('load',()=>updatePreferencePreview($('#settings-preview'),visual));
+ const settingsPreview=$('#settings-preview');
+ settingsPreview.addEventListener('load',()=>updatePreferencePreview(settingsPreview,visual));
+ mountPreferencePreview(settingsPreview,()=>visual);
  renderPreferenceControls();applyPreferences();
 }
 function renderPreferenceControls(){
@@ -629,7 +655,7 @@ window.addEventListener('resize',()=>{
   if($('#settings-preview'))updatePreferencePreview($('#settings-preview'),visual);
  });
 });
-$('#skip-preferences').onclick=()=>{if(location.hash==='#preferences')$('#content').focus();else location.hash='#preferences'};
+$('#skip-preferences')?.addEventListener('click',()=>{if(location.hash==='#preferences')$('#content').focus();else location.hash='#preferences'});
 $('#footer-a11y-help').onclick=()=>openA11yHelp();
 $('#back-to-top').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:document.body.classList.contains('reduce-motion')||systemMotion.matches?'auto':'smooth'});$('#content').focus()};
 async function savePreferences(announcement){
