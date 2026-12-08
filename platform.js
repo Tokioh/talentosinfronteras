@@ -224,7 +224,7 @@ async function render(){
  const pageTitle=getTitle(view);
  $('#breadcrumb').textContent=tr('Mi espacio','My space')+' / '+pageTitle;document.title=pageTitle+' · TalentoSinBarreras';
  $('#account').innerHTML=me?`<span class="account-name">${esc(me.name)}</span><span class="avatar" aria-label="${esc(roleLabel(me.role))}">${esc(me.name.charAt(0).toUpperCase())}</span><button id="logout" class="secondary">${esc(tr('Salir','Sign out'))}</button>`:`<a class="text" href="#login">${esc(tr('Iniciar sesión','Sign in'))}</a><a class="button-link" href="#register">${esc(tr('Crear cuenta','Create account'))}</a>`;
- if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!(await askConfirm({title:tr('Hay borradores sin guardar','Unsaved drafts'),message:tr('Si cierras sesión ahora, se descartarán los borradores que todavía no has guardado.','If you sign out now, unsaved drafts in this browser will be discarded.'),confirmLabel:tr('Cerrar sesión y descartar','Sign out & discard'),cancelLabel:tr('Seguir editando','Keep editing')})))return;await api('logout','POST',{});clearAllDrafts();me=null;messages=[];history.replaceState(null,'','#home');await navigate();say(tr('Sesión cerrada.','Signed out.'))}catch(e){say(e.message)}};
+ if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!(await askConfirm({title:tr('Hay borradores sin guardar','Unsaved drafts'),message:tr('Si cierras sesión ahora, se descartarán los borradores que todavía no has guardado.','If you sign out now, unsaved drafts in this browser will be discarded.'),confirmLabel:tr('Cerrar sesión y descartar','Sign out & discard'),cancelLabel:tr('Seguir editando','Keep editing')})))return;await api('logout','POST',{});clearAllDrafts();me=null;messages=[];visual=loadGuestPreferences();activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';currentLang=visual.lang==='en'?'en':'es';applyStaticI18n();history.replaceState(null,'','#home');await navigate();say(tr('Sesión cerrada.','Signed out.'))}catch(e){say(e.message)}};
  document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  if(view==='preferences')$('#access-link').setAttribute('aria-current','page');else $('#access-link').removeAttribute('aria-current');
  if(view==='preferences'){renderPreferencesView();return}
@@ -405,9 +405,10 @@ function getPreferenceGroups(){
   ]]
  ];
 }
-let visual={};try{visual=JSON.parse(localStorage.getItem('tsb-platform-visual')||'{}')||{}}catch{}
+function loadGuestPreferences(){try{const saved=JSON.parse(localStorage.getItem('tsb-platform-guest-visual')||'{}');return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}}catch{return {}}}
+let visual=loadGuestPreferences();
 if(typeof visual!=='object'||Array.isArray(visual))visual={};
-if(!localStorage.getItem('tsb-platform-lang')&&(visual.lang==='en'||visual.lang==='es'))currentLang=visual.lang;
+try{localStorage.removeItem('tsb-platform-visual');localStorage.removeItem('tsb-platform-lang')}catch{}
 let activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
@@ -553,10 +554,8 @@ function syncPreferencesFromAccount(){
   visual=me.preferences&&typeof me.preferences==='object'&&!Array.isArray(me.preferences)?{...me.preferences}:{};
   activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
   currentLang=visual.lang==='en'?'en':'es';
-  try{localStorage.setItem('tsb-platform-lang',currentLang)}catch{}
   applyStaticI18n();
   renderPreferenceControls();
-  try{localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{}
   applyPreferences();
  }
 }
@@ -566,7 +565,7 @@ async function setLanguage(lang){
  SpeechTool.stop();DictationTool.stop();
  currentLang=next;
  visual.lang=next;
- try{localStorage.setItem('tsb-platform-lang',next);localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{}
+ if(!me){try{localStorage.setItem('tsb-platform-guest-lang',next);localStorage.setItem('tsb-platform-guest-visual',JSON.stringify(visual))}catch{}}
  applyStaticI18n();
  renderPreferenceControls();
  applyPreferences();
@@ -581,8 +580,8 @@ $('#footer-a11y-help').onclick=()=>openA11yHelp();
 $('#back-to-top').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:document.body.classList.contains('reduce-motion')||systemMotion.matches?'auto':'smooth'});$('#content').focus()};
 async function savePreferences(announcement){
  applyPreferences();
- let localSaved=true;
- try{localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{localSaved=false}
+ let localSaved=false;
+ if(!me){try{localStorage.setItem('tsb-platform-guest-visual',JSON.stringify({...visual,lang:currentLang}));localSaved=true}catch{}}
  let serverSaved=false;
  if(me){try{await api('preferences','PUT',visual);me.preferences={...visual};serverSaved=true}catch{}}
  const suffix=serverSaved&&localSaved

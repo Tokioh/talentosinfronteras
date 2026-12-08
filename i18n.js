@@ -1,7 +1,7 @@
 'use strict';
 // Lightweight Spanish / English i18n helper for TalentoSinBarreras.
 let currentLang='es';
-try{const savedLang=localStorage.getItem('tsb-platform-lang');if(savedLang==='en'||savedLang==='es')currentLang=savedLang}catch{}
+try{const savedLang=localStorage.getItem('tsb-platform-guest-lang');if(savedLang==='en'||savedLang==='es')currentLang=savedLang;localStorage.removeItem('tsb-platform-lang')}catch{}
 const isEn=()=>currentLang==='en';
 const tr=(es,en)=>currentLang==='en'?en:es;
 const speechLang=()=>currentLang==='en'?'en-US':'es-ES';
