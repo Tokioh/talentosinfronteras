@@ -374,7 +374,7 @@ $('#close-opportunity').onclick=()=>$('#opportunity').close();
 $('#opportunity').addEventListener('close',()=>{SpeechTool.stop();if(opportunityTrigger&&opportunityTrigger.isConnected)opportunityTrigger.focus();opportunityTrigger=null});
 const handlers={
  async login(f){await api('login','POST',formData(f));me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Sesión iniciada.','Signed in.'))},
- async register(f){const {name,email,password,role}=formData(f);await api('register','POST',{name,email,password,role,preferences:collectRegistrationPreferences(f)});me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Cuenta creada. Tus preferencias se guardaron en tu cuenta.','Account created. Your preferences were saved to your account.'))},
+ async register(f){const {name,email,password,role,disabilityType}=formData(f);await api('register','POST',{name,email,password,role,disabilityType:role==='candidate'?(disabilityType||''):'',preferences:collectRegistrationPreferences(f)});me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Cuenta creada. Tus preferencias se guardaron en tu cuenta.','Account created. Your preferences were saved to your account.'))},
  async profile(f){await api('profile','PUT',{...me.profile,...formData(f)});me=await api('me');f.querySelector('.form-feedback')?.remove();const feedback=document.createElement('p');feedback.className='form-feedback';feedback.setAttribute('role','status');feedback.textContent=tr('Perfil guardado en el servidor.','Profile saved on the server.');f.append(feedback);say(tr('Perfil guardado en el servidor.','Profile saved on the server.'))},
  async adjustments(f){
   const fd=new FormData(f);
@@ -523,6 +523,22 @@ function updatePreferencePreview(frame,prefs){
  const limit=innerWidth<=900?Math.min(210,Math.max(160,innerHeight*.25)):(registration?Math.min(380,Math.max(340,innerHeight-410)):Math.min(460,Math.max(360,innerHeight-280)));
  frame.style.height=Math.min(Math.max(activeBody.scrollHeight+4,innerWidth<=900?160:340),limit)+'px';
 }
+function getDisabilityTypes(){
+ return [
+  ['',tr('Prefiero no indicarlo','Prefer not to say')],
+  ['visual',tr('Visual (baja visión, ceguera o daltonismo)','Visual (low vision, blindness, or colorblindness)')],
+  ['auditiva',tr('Auditiva (persona sorda o hipoacusia)','Hearing (deaf or hard of hearing)')],
+  ['motriz',tr('Física o motriz','Physical or motor')],
+  ['intelectual',tr('Intelectual o cognitiva','Intellectual or cognitive')],
+  ['psicosocial',tr('Psicosocial o neurodivergente (TDAH, TEA, etc.)','Psychosocial or neurodivergent (ADHD, autism, etc.)')],
+  ['habla',tr('Del habla o comunicación','Speech or communication')],
+  ['multiple',tr('Múltiple','Multiple')],
+  ['otra',tr('Otra','Other')]
+ ];
+}
+function disabilityFieldHtml(selected=''){
+ return `<label class="field full" id="register-disability-field"><span>${esc(tr('Tipo de discapacidad (opcional y privado)','Type of disability (optional and private)'))}</span><select name="disabilityType">${getDisabilityTypes().map(([v,lbl])=>`<option value="${esc(v)}" ${selected===v?'selected':''}>${esc(lbl)}</option>`).join('')}</select><small class="help">${esc(tr('Dato opcional para adaptar mejor tu experiencia. Nunca se comparte con las empresas.','Optional information to better tailor your experience. Never shared with employers.'))}</small></label>`;
+}
 function registrationPreferencesHtml(){
  const theme=visual.theme||(visual.contrast?'contrast':'default'),scale=String(visual.textScale||(visual.large?'125':'100'));
  const themes=[['default',tr('Predeterminado','Default')],['contrast',tr('Contraste claro','Light contrast')],['dark-contrast',tr('Contraste oscuro','Dark contrast')],['warm-theme',tr('Fondo cálido','Warm background')],['colorblind-safe',tr('Azul y ámbar','Blue and amber')]];
@@ -551,6 +567,14 @@ function collectRegistrationPreferences(f){
 function bindRegistrationPreferences(){
  const f=$('form[data-action="register"]');if(!f)return;
  f.dataset.activePreset=activePresetId||'';
+ const syncRoleDisability=()=>{
+  const box=$('#register-disability-field');if(!box)return;
+  const isCandidate=(f.elements.role?.value||'candidate')==='candidate';
+  box.hidden=!isCandidate;
+  if(!isCandidate&&f.elements.disabilityType)f.elements.disabilityType.value='';
+ };
+ f.elements.role?.addEventListener('change',syncRoleDisability);
+ syncRoleDisability();
  const preview=$('#registration-preview'),summary=$('#registration-preview-summary');
  const update=()=>{
   const prefs=collectRegistrationPreferences(f);
@@ -669,7 +693,7 @@ async function setLanguage(lang){
  if(next===currentLang)return;
  SpeechTool.stop();DictationTool.stop();
  const regForm=view==='register'?$('form[data-action="register"]'):null;
- const regSnapshot=regForm?{name:regForm.elements.name?.value||'',email:regForm.elements.email?.value||'',password:regForm.elements.password?.value||'',role:regForm.elements.role?.value||'candidate',prefs:collectRegistrationPreferences(regForm)}:null;
+ const regSnapshot=regForm?{name:regForm.elements.name?.value||'',email:regForm.elements.email?.value||'',password:regForm.elements.password?.value||'',role:regForm.elements.role?.value||'candidate',disabilityType:regForm.elements.disabilityType?.value||'',prefs:collectRegistrationPreferences(regForm)}:null;
  currentLang=next;
  visual.lang=next;
  if(!me){try{localStorage.setItem('tsb-platform-guest-lang',next);localStorage.setItem('tsb-platform-guest-visual',JSON.stringify(visual))}catch{}}
@@ -684,7 +708,8 @@ async function setLanguage(lang){
    if(restored.elements.name)restored.elements.name.value=regSnapshot.name;
    if(restored.elements.email)restored.elements.email.value=regSnapshot.email;
    if(restored.elements.password)restored.elements.password.value=regSnapshot.password;
-   if(restored.elements.role)restored.elements.role.value=regSnapshot.role;
+   if(restored.elements.role){restored.elements.role.value=regSnapshot.role;restored.elements.role.dispatchEvent(new Event('change'))}
+   if(restored.elements.disabilityType&&regSnapshot.role==='candidate')restored.elements.disabilityType.value=regSnapshot.disabilityType;
    applyRegistrationPreferencesToForm(restored,regSnapshot.prefs);
    const preview=$('#registration-preview');
    const refresh=()=>updatePreferencePreview(preview,collectRegistrationPreferences(restored));

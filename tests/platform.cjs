@@ -113,6 +113,13 @@ const {chromium}=require('playwright');
   assert.match(sample.font,/Arial/);assert.equal(sample.rail,'none');assert.equal(sample.art,'none');assert.equal(sample.guide,'block');assert.equal(sample.motion,'none');assert.equal(sample.link,'underline');assert.ok(sample.button>=54);assert.match(sample.align,/^(left|start)$/);assert.notEqual(sample.lineLength,'none');
   fs.mkdirSync(path.join(__dirname,'../test-results'),{recursive:true});await signUp.screenshot({path:path.join(__dirname,'../test-results/registration-preferences.png'),fullPage:true});
   await signUp.locator('form[data-action=register] [name=name]').fill('Cuenta nueva');await signUp.locator('form[data-action=register] [name=email]').fill('new@example.test');await signUp.locator('form[data-action=register] [name=password]').fill('Password-test-12345');
+  // Disability type field is shown for candidate, hidden for company, private on applications
+  assert.equal(await signUp.locator('#register-disability-field').isVisible(),true);
+  await signUp.locator('form[data-action=register] [name=role]').selectOption('company');
+  assert.equal(await signUp.locator('#register-disability-field').isHidden(),true);
+  await signUp.locator('form[data-action=register] [name=role]').selectOption('candidate');
+  assert.equal(await signUp.locator('#register-disability-field').isVisible(),true);
+  await signUp.locator('form[data-action=register] [name=disabilityType]').selectOption('auditiva');
   // Toggle password visibility SVG button on #register
   assert.equal(await signUp.locator('[data-toggle-password] svg').count(),1);
   assert.equal(await signUp.locator('form[data-action=register] [name=password]').getAttribute('type'),'password');
@@ -129,7 +136,11 @@ const {chromium}=require('playwright');
   await signUp.locator('[data-lang="es"]').click();
   await signUp.waitForFunction(()=>document.documentElement.lang==='es'&&document.querySelector('form[data-action=register] [name=name]')?.value==='Cuenta nueva');
   await signUp.locator('form[data-action=register] button:not([type=button])').click();await signUp.getByRole('heading',{name:'Hola, Cuenta nueva.',exact:true}).waitFor();
-  const savedPreferences=(await (await signUp.request.get(base+'/api/me')).json()).preferences;
+  const savedMe=await (await signUp.request.get(base+'/api/me')).json();
+  const savedPreferences=savedMe.preferences;
+  assert.equal(savedMe.profile.disabilityType,'auditiva');
+  const privApp=await (await signUp.request.post(base+'/api/applications',{data:{jobId:job.id}})).json();
+  assert.equal(privApp.profile.disabilityType,undefined);
   assert.equal(savedPreferences.theme,'dark-contrast');assert.equal(savedPreferences.textScale,'150');
   for(const key of registrationOptions)assert.equal(savedPreferences[key],true);
   assert.equal(await signUp.locator('body.dark-contrast').count(),1);assert.deepEqual(signUpErrors,[]);await signUp.close();

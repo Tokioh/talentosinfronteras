@@ -53,6 +53,12 @@ function createPlatform(options={}){
   if(body.lang!==undefined){if(!['es','en'].includes(body.lang))fail(400,'Idioma inválido');preferences.lang=body.lang}
   return preferences;
  };
+ const allowedDisabilityTypes=['','visual','auditiva','motriz','intelectual','psicosocial','habla','multiple','otra'];
+ const normalizeDisabilityType=value=>{
+  if(value===undefined||value===null||value==='')return '';
+  if(typeof value!=='string'||!allowedDisabilityTypes.includes(value))fail(400,'Tipo de discapacidad inválido');
+  return value;
+ };
  const add= (kind,data)=>store.add(record(kind,data));
  async function password(value,salt=crypto.randomBytes(16).toString('hex')){return salt+':'+(await scrypt(value,salt,64)).toString('hex')}
  async function ready(){
@@ -108,7 +114,9 @@ function createPlatform(options={}){
     if(p==='/api/register'){
      if(pass.length<12)fail(400,'Usa una contraseña de al menos 12 caracteres');if(!['candidate','company'].includes(body.role))fail(400,'Rol inválido');if(account)fail(409,'No se puede registrar ese correo');
      const preferences=body.preferences===undefined?{}:normalizePreferences(body.preferences);
-     const hash=await password(pass);if(store.all('user').some(u=>u.email===email))fail(409,'No se puede registrar ese correo');account=add('user',{email,password:hash,name:text(body.name,90),role:body.role,profile:{},preferences});
+     const disabilityType=body.role==='candidate'?normalizeDisabilityType(body.disabilityType):'';
+     const profile=disabilityType?{disabilityType}:{};
+     const hash=await password(pass);if(store.all('user').some(u=>u.email===email))fail(409,'No se puede registrar ese correo');account=add('user',{email,password:hash,name:text(body.name,90),role:body.role,profile,preferences});
     }else{
      const salt=account?.password.split(':')[0]||'00000000000000000000000000000000';const hash=await password(pass,salt);if(!account||(!demoEnabled&&account.demo===true)||!equal(hash,account.password))fail(401,'Credenciales incorrectas');
     }
@@ -125,6 +133,7 @@ function createPlatform(options={}){
    }
    if(p==='/api/profile'&&req.method==='PUT'){
     const profile={};for(const field of ['headline','skills','interests','bio','portfolio','adjustments','communicationChannel','mediaLink','mediaTranscript']){if(body[field]!==undefined){if(typeof body[field]!=='string'||body[field].length>15000)fail(400,'Perfil inválido');profile[field]=body[field].trim()}}
+    if(body.disabilityType!==undefined&&user.role==='candidate'){const dt=normalizeDisabilityType(body.disabilityType);if(dt)profile.disabilityType=dt}
     if(body.adjustmentItems!==undefined){
      if(!Array.isArray(body.adjustmentItems)||body.adjustmentItems.length>20)fail(400,'Ajustes inválidos');
      profile.adjustmentItems=body.adjustmentItems.map(item=>{
@@ -159,7 +168,7 @@ function createPlatform(options={}){
    }
    if(p==='/api/applications'&&req.method==='POST'){
     auth('candidate');const job=store.all('job').find(j=>j.id===body.jobId&&j.active);if(!job)fail(404,'Vacante no disponible');if(store.all('application').some(a=>a.jobId===job.id&&a.candidateId===user.id&&a.status!=='withdrawn'))fail(409,'Ya existe una postulación');
-    const {adjustments,adjustmentItems,communicationChannel,...profile}=user.profile||{};
+    const {adjustments,adjustmentItems,communicationChannel,disabilityType,...profile}=user.profile||{};
     const shareable=(Array.isArray(adjustmentItems)?adjustmentItems:[]).filter(a=>a&&a.visibility==='application');
     const formatItem=a=>a.notes?`${a.name}: ${a.notes}`:a.name;
     let sharedAdjustments='';
