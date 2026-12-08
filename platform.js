@@ -224,7 +224,7 @@ async function render(){
  const pageTitle=getTitle(view);
  $('#breadcrumb').textContent=tr('Mi espacio','My space')+' / '+pageTitle;document.title=pageTitle+' · TalentoSinBarreras';
  $('#account').innerHTML=me?`<span class="account-name">${esc(me.name)}</span><span class="avatar" aria-label="${esc(roleLabel(me.role))}">${esc(me.name.charAt(0).toUpperCase())}</span><button id="logout" class="secondary">${esc(tr('Salir','Sign out'))}</button>`:`<a class="text" href="#login">${esc(tr('Iniciar sesión','Sign in'))}</a><a class="button-link" href="#register">${esc(tr('Crear cuenta','Create account'))}</a>`;
- if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!(await askConfirm({title:tr('Hay borradores sin guardar','Unsaved drafts'),message:tr('Si cierras sesión ahora, se descartarán los borradores que todavía no has guardado.','If you sign out now, unsaved drafts in this browser will be discarded.'),confirmLabel:tr('Cerrar sesión y descartar','Sign out & discard'),cancelLabel:tr('Seguir editando','Keep editing')})))return;await api('logout','POST',{});clearAllDrafts();me=null;messages=[];visual=loadGuestPreferences();activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';currentLang=visual.lang==='en'?'en':'es';applyStaticI18n();history.replaceState(null,'','#home');await navigate();say(tr('Sesión cerrada.','Signed out.'))}catch(e){say(e.message)}};
+ if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!(await askConfirm({title:tr('Hay borradores sin guardar','Unsaved drafts'),message:tr('Si cierras sesión ahora, se descartarán los borradores que todavía no has guardado.','If you sign out now, unsaved drafts in this browser will be discarded.'),confirmLabel:tr('Cerrar sesión y descartar','Sign out & discard'),cancelLabel:tr('Seguir editando','Keep editing')})))return;await api('logout','POST',{});clearAllDrafts();me=null;messages=[];resetGuestPreferences();history.replaceState(null,'','#home');await navigate();say(tr('Sesión cerrada.','Signed out.'))}catch(e){say(e.message)}};
  document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  if(view==='preferences')$('#access-link').setAttribute('aria-current','page');else $('#access-link').removeAttribute('aria-current');
  if(view==='preferences'){renderPreferencesView();return}
@@ -406,6 +406,7 @@ function getPreferenceGroups(){
  ];
 }
 function loadGuestPreferences(){try{const saved=JSON.parse(localStorage.getItem('tsb-platform-guest-visual')||'{}');return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}}catch{return {}}}
+function resetGuestPreferences(){visual={};activePresetId='';currentLang='es';try{localStorage.removeItem('tsb-platform-guest-visual');localStorage.removeItem('tsb-platform-guest-lang')}catch{}applyStaticI18n()}
 let visual=loadGuestPreferences();
 if(typeof visual!=='object'||Array.isArray(visual))visual={};
 try{localStorage.removeItem('tsb-platform-visual');localStorage.removeItem('tsb-platform-lang')}catch{}
