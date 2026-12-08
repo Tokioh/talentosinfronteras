@@ -327,7 +327,7 @@ $('#close-opportunity').onclick=()=>$('#opportunity').close();
 $('#opportunity').addEventListener('close',()=>{SpeechTool.stop();if(opportunityTrigger&&opportunityTrigger.isConnected)opportunityTrigger.focus();opportunityTrigger=null});
 const handlers={
  async login(f){await api('login','POST',formData(f));me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Sesión iniciada.','Signed in.'))},
- async register(f){await api('register','POST',formData(f));me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Cuenta creada.','Account created.'))},
+ async register(f){const {name,email,password,role}=formData(f);await api('register','POST',{name,email,password,role,preferences:collectRegistrationPreferences(f)});me=await api('me');syncPreferencesFromAccount();history.pushState(null,'','#dashboard');await navigate();say(tr('Cuenta creada. Tus preferencias se guardaron en tu cuenta.','Account created. Your preferences were saved to your account.'))},
  async profile(f){await api('profile','PUT',{...me.profile,...formData(f)});me=await api('me');f.querySelector('.form-feedback')?.remove();const feedback=document.createElement('p');feedback.className='form-feedback';feedback.setAttribute('role','status');feedback.textContent=tr('Perfil guardado en el servidor.','Profile saved on the server.');f.append(feedback);say(tr('Perfil guardado en el servidor.','Profile saved on the server.'))},
  async adjustments(f){
   const fd=new FormData(f);
@@ -374,14 +374,14 @@ view=VALID_VIEWS.has(location.hash.slice(1))?location.hash.slice(1):'home';
 // Accessibility Presets, Themes, Text Scale, Read Aloud & 11 Unique Granular Preferences (no duplicates)
 function getAccessPresets(){
  return {
-  'low-vision':{label:tr('Baja visión','Low vision'),desc:tr('Texto 125 %, alto contraste claro, enlaces subrayados y foco reforzado.','125% text, light high contrast, underlined links, and strong focus.'),prefs:{theme:'contrast',contrast:true,textScale:'125',large:true,underlined:true,'strong-focus':true}},
-  'colorblind':{label:tr('Daltonismo','Colorblindness'),desc:tr('Paleta segura (azul/ámbar), enlaces subrayados y foco reforzado sin depender del color.','Colorblind-safe palette (blue/amber), underlined links, and strong focus without color-only cues.'),prefs:{theme:'colorblind-safe',underlined:true,'strong-focus':true}},
-  'deaf':{label:tr('Personas sordas / Hipoacusia','Deaf / Hard of hearing'),desc:tr('Lectura clara, alertas visuales reforzadas, enlaces subrayados y sin depender del audio.','Clear text, boosted visual alerts, underlined links, and no audio reliance.'),prefs:{'simple-font':true,spaced:true,'left-aligned':true,underlined:true,'strong-focus':true}},
-  'photophobia':{label:tr('Fotofobia / Oscuro','Photophobia / Dark'),desc:tr('Alto contraste oscuro, sin animaciones ni adornos para evitar deslumbramiento.','Dark high-contrast mode without animations or decorations to prevent glare.'),prefs:{theme:'dark-contrast','reduce-motion':true,'hide-decorations':true}},
-  'dyslexia':{label:tr('Dislexia / Lectura cómoda','Dyslexia / Reading ease'),desc:tr('Fondo cálido sepia, tipografía sencilla, más espaciado, líneas cortas y guía de lectura.','Warm sepia background, simple font, extra spacing, short lines, and reading guide.'),prefs:{theme:'warm-theme','simple-font':true,spaced:true,'left-aligned':true,'short-lines':true,'reading-guide':true}},
-  'easy-read':{label:tr('TDAH / Sin distracciones','ADHD / Focus mode'),desc:tr('Modo lectura fácil, oculta adornos, líneas cortas, guía horizontal y sin animaciones.','Easy-read layout, hides decorations, short lines, reading guide, and no animations.'),prefs:{'simple-font':true,spaced:true,'short-lines':true,'left-aligned':true,'hide-decorations':true,'reduce-motion':true,'easy-read':true,'reading-guide':true}},
-  'motor':{label:tr('Motricidad y teclado','Motor & keyboard'),desc:tr('Objetivos extra grandes (54 px), foco reforzado y sin movimiento.','Extra-large targets (54 px), strong focus outline, and reduced motion.'),prefs:{'strong-focus':true,'large-targets':true,'reduce-motion':true}},
-  'senior':{label:tr('Visión cansada / Texto 150 %','Presbyopia / 150% text'),desc:tr('Texto muy grande (150 %), botones amplios (54 px), más espaciado y enlaces subrayados.','Extra-large text (150%), large buttons (54 px), extra spacing, and underlined links.'),prefs:{textScale:'150',large:true,'large-targets':true,spaced:true,underlined:true,'simple-font':true,'strong-focus':true}}
+  'low-vision':{label:tr('Texto grande y contraste claro','Large text and light contrast'),desc:tr('Texto 125 %, contraste claro, enlaces subrayados y foco reforzado.','125% text, light contrast, underlined links, and strong focus.'),prefs:{theme:'contrast',contrast:true,textScale:'125',large:true,underlined:true,'strong-focus':true}},
+  'colorblind':{label:tr('Colores y enlaces distinguibles','Distinct colors and links'),desc:tr('Paleta azul y ámbar, enlaces subrayados y foco reforzado.','Blue and amber palette, underlined links, and strong focus.'),prefs:{theme:'colorblind-safe',underlined:true,'strong-focus':true}},
+  'deaf':{label:tr('Avisos visibles y lectura clara','Visible alerts and clear reading'),desc:tr('Avisos visuales reforzados, tipografía sencilla, más espacio y enlaces subrayados.','Stronger visual alerts, simple font, extra spacing, and underlined links.'),prefs:{'simple-font':true,spaced:true,'left-aligned':true,underlined:true,'strong-focus':true}},
+  'photophobia':{label:tr('Pantalla oscura y quieta','Dark and still display'),desc:tr('Contraste oscuro, menos movimiento y sin adornos.','Dark contrast, less motion, and no decorations.'),prefs:{theme:'dark-contrast','reduce-motion':true,'hide-decorations':true}},
+  'dyslexia':{label:tr('Lectura cómoda','Comfortable reading'),desc:tr('Fondo cálido, tipografía sencilla, más espaciado, líneas cortas y guía de lectura.','Warm background, simple font, extra spacing, short lines, and reading guide.'),prefs:{theme:'warm-theme','simple-font':true,spaced:true,'left-aligned':true,'short-lines':true,'reading-guide':true}},
+  'easy-read':{label:tr('Sin distracciones','Fewer distractions'),desc:tr('Oculta adornos, acorta líneas, muestra guía de lectura y reduce movimiento.','Hides decorations, shortens lines, shows a reading guide, and reduces motion.'),prefs:{'simple-font':true,spaced:true,'short-lines':true,'left-aligned':true,'hide-decorations':true,'reduce-motion':true,'easy-read':true,'reading-guide':true}},
+  'motor':{label:tr('Controles grandes y foco visible','Large controls and visible focus'),desc:tr('Botones de 54 px, foco reforzado y menos movimiento.','54px buttons, stronger focus, and less motion.'),prefs:{'strong-focus':true,'large-targets':true,'reduce-motion':true}},
+  'senior':{label:tr('Texto muy grande','Extra-large text'),desc:tr('Texto 150 %, botones de 54 px, más espaciado y enlaces subrayados.','150% text, 54px buttons, extra spacing, and underlined links.'),prefs:{textScale:'150',large:true,'large-targets':true,spaced:true,underlined:true,'simple-font':true,'strong-focus':true}}
  };
 }
 function getPreferenceGroups(){
@@ -411,17 +411,49 @@ if(!localStorage.getItem('tsb-platform-lang')&&(visual.lang==='en'||visual.lang=
 let activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
+function registrationPreferencesHtml(){
+ const theme=visual.theme||(visual.contrast?'contrast':'default'),scale=String(visual.textScale||(visual.large?'125':'100'));
+ const themes=[['default',tr('Predeterminado','Default')],['contrast',tr('Contraste claro','Light contrast')],['dark-contrast',tr('Contraste oscuro','Dark contrast')],['warm-theme',tr('Fondo cálido','Warm background')],['colorblind-safe',tr('Azul y ámbar','Blue and amber')]];
+ const checks=[['spaced',tr('Más espacio para leer','More reading space')],['reduce-motion',tr('Menos movimiento','Less motion')],['large-targets',tr('Controles más grandes','Larger controls')],['underlined',tr('Enlaces subrayados','Underlined links')],['strong-focus',tr('Foco de teclado más visible','More visible keyboard focus')]];
+ return `<fieldset class="registration-preferences"><legend>${esc(tr('Cómo prefieres usar la plataforma (opcional)','How you prefer to use the platform (optional)'))}</legend><p class="help">${esc(tr('Prueba las opciones en el ejemplo. Puedes cambiarlas después en «Ajustes de accesibilidad». No se comparten con empresas.','Try the options in the example. You can change them later in “Accessibility settings”. They are not shared with employers.'))}</p><div class="registration-preference-grid"><label>${esc(tr('Tema visual','Visual theme'))}<select name="prefTheme">${themes.map(([value,label])=>`<option value="${value}" ${theme===value?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>${esc(tr('Tamaño de texto','Text size'))}<select name="prefScale"><option value="100" ${scale==='100'?'selected':''}>100 %</option><option value="125" ${scale==='125'?'selected':''}>125 %</option><option value="150" ${scale==='150'?'selected':''}>150 %</option></select></label></div><div class="registration-preference-checks">${checks.map(([key,label])=>`<label><input type="checkbox" name="pref-${key}" ${visual[key]===true?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div><div id="registration-preview" class="registration-preview" aria-labelledby="registration-preview-title"><h2 id="registration-preview-title">${esc(tr('Vista previa','Preview'))}</h2><p>${esc(tr('Analista de soporte · Remoto','Support analyst · Remote'))}</p><p>${esc(tr('Lee una oportunidad y comprueba cómo se ven el texto, los enlaces y los controles.','Read an opportunity and check how the text, links, and controls look.'))}</p><a href="#register" id="preview-link">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button id="preview-action" type="button" class="secondary">${esc(tr('Probar botón y foco','Try button and focus'))}</button></div><p id="registration-preview-summary" class="help" role="status"></p></fieldset>`;
+}
+function collectRegistrationPreferences(f){
+ const next={...visual,lang:currentLang};delete next.preset;
+ const theme=f.elements.prefTheme.value,scale=f.elements.prefScale.value;
+ delete next.theme;delete next.contrast;delete next.textScale;delete next.large;
+ if(theme!=='default')next.theme=theme;
+ if(theme==='contrast')next.contrast=true;
+ if(scale!=='100'){next.textScale=scale;next.large=scale==='125'}
+ for(const key of ['spaced','reduce-motion','large-targets','underlined','strong-focus']){
+  delete next[key];if(f.elements['pref-'+key].checked)next[key]=true;
+ }
+ return next;
+}
+function bindRegistrationPreferences(){
+ const f=$('form[data-action="register"]');if(!f)return;
+ const preview=$('#registration-preview'),summary=$('#registration-preview-summary');
+ const update=()=>{
+  const prefs=collectRegistrationPreferences(f);
+  preview.dataset.theme=prefs.theme||'default';preview.dataset.scale=prefs.textScale||'100';
+  for(const key of ['spaced','reduce-motion','large-targets','underlined','strong-focus'])preview.classList.toggle('preview-'+key,prefs[key]===true);
+  const chosen=[f.elements.prefTheme.selectedOptions[0].textContent,`${f.elements.prefScale.value} %`,...['spaced','reduce-motion','large-targets','underlined','strong-focus'].filter(key=>f.elements['pref-'+key].checked).map(key=>f.elements['pref-'+key].closest('label').textContent.trim())];
+  summary.textContent=tr('Vista previa: ','Preview: ')+chosen.join(', ')+'.';
+ };
+ f.querySelectorAll('.registration-preferences input,.registration-preferences select').forEach(el=>el.addEventListener('change',update));
+ $('#preview-link').onclick=e=>e.preventDefault();$('#preview-action').onclick=()=>say(tr('Botón de ejemplo. Comprueba el tamaño y el foco.','Sample button. Check its size and focus.'));
+ update();
+}
 function renderPreferencesView(){
  $('#content').innerHTML=heading(tr('A tu manera','Your way'),tr('Cómo uso la plataforma','How I use the platform'),tr('Estas preferencias solo cambian cómo ves y usas este sitio. No se comparten con las empresas ni son ajustes para el puesto de trabajo.','These preferences only change how you see and use this site. They are not shared with employers or workplace accommodations.'))+`
  <section id="access-panel" aria-labelledby="access-title"><div class="access-inner"><div class="access-heading"><div><h2 id="access-title">${esc(tr('Preferencias de accesibilidad','Accessibility preferences'))}</h2><p id="access-description">${esc(me?tr('Los cambios se guardan en tu cuenta y en este navegador.','Changes are saved to your account and this browser.'):tr('Puedes adaptar la página antes de crear una cuenta. Los cambios se guardan en este navegador.','You can adapt the page before creating an account. Changes are saved in this browser.'))}</p></div></div>
- <div class="access-body"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div><div id="preference-options" class="access-groups"></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
- renderAccessibilityWidget();applyPreferences();
+ <div class="access-body"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div><div id="settings-preview" class="registration-preview" aria-labelledby="settings-preview-title"><h3 id="settings-preview-title">${esc(tr('Vista previa de tus preferencias','Preview of your preferences'))}</h3><p>${esc(tr('Analista de soporte · Remoto','Support analyst · Remote'))}</p><p>${esc(tr('Los cambios también se aplican a la página. Prueba el texto, el enlace y el foco del botón.','Changes also apply to the page. Try the text, link, and button focus.'))}</p><a href="#preferences" id="settings-preview-link">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button type="button" class="secondary" id="settings-preview-action">${esc(tr('Probar botón y foco','Try button and focus'))}</button></div><div id="preference-options" class="access-groups"></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
+ renderPreferenceControls();applyPreferences();
 }
-function renderAccessibilityWidget(){
+function renderPreferenceControls(){
  if(!$('#access-presets'))return;
  const presets=getAccessPresets();
  $('#access-presets').innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" data-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span class="preset-title">${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
- $('#access-quick-controls').innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="pref-theme"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro (fotofobia)','Dark high contrast (photophobia)'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta segura para daltonismo','Colorblind-safe palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="pref-scale"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="read-page-btn">${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="stop-page-speech">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="speech-rate">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="speech-rate" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
+ $('#access-quick-controls').innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="pref-theme"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro','Dark high contrast'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta azul y ámbar','Blue and amber palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="pref-scale"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="read-page-btn">${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="stop-page-speech">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="speech-rate">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="speech-rate" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
  $('#preference-options').innerHTML=getPreferenceGroups().map(([legend,items])=>`<fieldset class="access-group"><legend>${esc(legend)}</legend><div class="access-options">${items.map(([key,label,desc])=>`<label class="access-option"><input type="checkbox" data-preference="${key}"><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('');
  $('#read-page-btn').onclick=()=>SpeechTool.speak($('#content')?.innerText||'');
  $('#stop-page-speech').onclick=()=>{SpeechTool.stop();say(tr('Lectura en voz alta detenida.','Read aloud stopped.'))};
@@ -462,11 +494,14 @@ function renderAccessibilityWidget(){
  };
  $('#open-aac-tool').onclick=()=>openAacDialog(null);
  $('#open-a11y-help').onclick=()=>openA11yHelp();
+ $('#settings-preview-link').onclick=e=>e.preventDefault();
+ $('#settings-preview-action').onclick=()=>say(tr('Botón de ejemplo. Comprueba el tamaño y el foco.','Sample button. Check its size and focus.'));
  $('#reset-preferences').onclick=()=>{activePresetId='';visual={lang:currentLang};document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
 }
 function applyPreferences(){
  const theme=visual.theme||(visual.contrast?'contrast':'default');
  const scale=String(visual.textScale||(visual.large?'125':'100'));
+ const preview=$('#settings-preview');if(preview){preview.dataset.theme=theme;preview.dataset.scale=scale;for(const key of ['spaced','reduce-motion','large-targets','underlined','strong-focus'])preview.classList.toggle('preview-'+key,visual[key]===true)}
  for(const cls of THEME_CLASSES)document.body.classList.toggle(cls,cls===theme);
  document.body.classList.toggle('large',scale==='125');
  document.body.classList.toggle('text-scale-150',scale==='150');
@@ -484,15 +519,13 @@ function applyPreferences(){
  }
 }
 function syncPreferencesFromAccount(){
- if(me?.preferences&&typeof me.preferences==='object'&&Object.keys(me.preferences).length){
-  visual={...me.preferences};
+ if(me){
+  visual=me.preferences&&typeof me.preferences==='object'&&!Array.isArray(me.preferences)?{...me.preferences}:{};
   activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
-  if(visual.lang==='en'||visual.lang==='es'){
-   currentLang=visual.lang;
-   try{localStorage.setItem('tsb-platform-lang',currentLang)}catch{}
-   applyStaticI18n();
-   renderAccessibilityWidget();
-  }
+  currentLang=visual.lang==='en'?'en':'es';
+  try{localStorage.setItem('tsb-platform-lang',currentLang)}catch{}
+  applyStaticI18n();
+  renderPreferenceControls();
   try{localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{}
   applyPreferences();
  }
@@ -505,7 +538,7 @@ async function setLanguage(lang){
  visual.lang=next;
  try{localStorage.setItem('tsb-platform-lang',next);localStorage.setItem('tsb-platform-visual',JSON.stringify(visual))}catch{}
  applyStaticI18n();
- renderAccessibilityWidget();
+ renderPreferenceControls();
  applyPreferences();
  if(me){try{await api('preferences','PUT',visual);me.preferences={...visual}}catch{}}
  await render();

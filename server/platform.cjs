@@ -39,6 +39,20 @@ function createPlatform(options={}){
  const assets={'/':'platform.html','/i18n.js':'i18n.js','/platform.js':'platform.js','/navigation.js':'navigation.js','/assistive.js':'assistive.js','/platform.css':'platform.css','/demo/':'index.html','/app.js':'app.js','/local-tools.js':'local-tools.js','/styles.css':'styles.css','/accessibility.css':'accessibility.css'};
  const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
  const text=(value,max=4000)=>{if(typeof value!=='string'||!value.trim()||value.length>max)fail(400,'Campos incompletos o demasiado largos');return value.trim()};
+ const normalizePreferences=body=>{
+  if(!body||typeof body!=='object'||Array.isArray(body))fail(400,'Preferencias inválidas');
+  const allowedBooleans=['contrast','large','spaced','underlined','simple-font','left-aligned','short-lines','strong-focus','reduce-motion','hide-decorations','reading-guide','large-targets','easy-read'];
+  const allowedThemes=['default','contrast','dark-contrast','warm-theme','colorblind-safe'];
+  const allowedScales=['100','125','150'];
+  const allowedPresets=['low-vision','colorblind','deaf','photophobia','dyslexia','easy-read','motor','senior'];
+  const preferences={};
+  for(const k of allowedBooleans){if(body[k]!==undefined){if(typeof body[k]!=='boolean')fail(400,'Preferencias inválidas');if(body[k])preferences[k]=true}}
+  if(body.theme!==undefined){if(!allowedThemes.includes(body.theme))fail(400,'Tema inválido');if(body.theme!=='default')preferences.theme=body.theme}
+  if(body.textScale!==undefined){if(!allowedScales.includes(String(body.textScale)))fail(400,'Tamaño de texto inválido');if(String(body.textScale)!=='100')preferences.textScale=String(body.textScale)}
+  if(body.preset!==undefined&&body.preset!==''){if(!allowedPresets.includes(body.preset))fail(400,'Perfil inválido');preferences.preset=body.preset}
+  if(body.lang!==undefined){if(!['es','en'].includes(body.lang))fail(400,'Idioma inválido');preferences.lang=body.lang}
+  return preferences;
+ };
  const add= (kind,data)=>store.add(record(kind,data));
  async function password(value,salt=crypto.randomBytes(16).toString('hex')){return salt+':'+(await scrypt(value,salt,64)).toString('hex')}
  async function ready(){
@@ -93,7 +107,8 @@ function createPlatform(options={}){
     let account=store.all('user').find(u=>u.email===email);
     if(p==='/api/register'){
      if(pass.length<12)fail(400,'Usa una contraseña de al menos 12 caracteres');if(!['candidate','company'].includes(body.role))fail(400,'Rol inválido');if(account)fail(409,'No se puede registrar ese correo');
-     const hash=await password(pass);if(store.all('user').some(u=>u.email===email))fail(409,'No se puede registrar ese correo');account=add('user',{email,password:hash,name:text(body.name,90),role:body.role,profile:{}});
+     const preferences=body.preferences===undefined?{}:normalizePreferences(body.preferences);
+     const hash=await password(pass);if(store.all('user').some(u=>u.email===email))fail(409,'No se puede registrar ese correo');account=add('user',{email,password:hash,name:text(body.name,90),role:body.role,profile:{},preferences});
     }else{
      const salt=account?.password.split(':')[0]||'00000000000000000000000000000000';const hash=await password(pass,salt);if(!account||(!demoEnabled&&account.demo===true)||!equal(hash,account.password))fail(401,'Credenciales incorrectas');
     }
@@ -105,16 +120,7 @@ function createPlatform(options={}){
    if(p==='/api/jobs'&&req.method==='GET'){const available=store.all('job').filter(j=>j.active||j.ownerId===user?.id);send(200,user?available:available.map(({ownerId,...job})=>job));return}
    auth();
    if(p==='/api/preferences'&&req.method==='PUT'){
-    const allowedBooleans=['contrast','large','spaced','underlined','simple-font','left-aligned','short-lines','strong-focus','reduce-motion','hide-decorations','reading-guide','large-targets','easy-read'];
-    const allowedThemes=['default','contrast','dark-contrast','warm-theme','colorblind-safe'];
-    const allowedScales=['100','125','150'];
-    const allowedPresets=['low-vision','colorblind','deaf','photophobia','dyslexia','easy-read','motor','senior'];
-    const preferences={};
-    for(const k of allowedBooleans){if(body[k]!==undefined){if(typeof body[k]!=='boolean')fail(400,'Preferencias inválidas');if(body[k])preferences[k]=true}}
-    if(body.theme!==undefined){if(!allowedThemes.includes(body.theme))fail(400,'Tema inválido');if(body.theme!=='default')preferences.theme=body.theme}
-    if(body.textScale!==undefined){if(!allowedScales.includes(String(body.textScale)))fail(400,'Tamaño de texto inválido');if(String(body.textScale)!=='100')preferences.textScale=String(body.textScale)}
-    if(body.preset!==undefined&&body.preset!==''){if(!allowedPresets.includes(body.preset))fail(400,'Perfil inválido');preferences.preset=body.preset}
-    if(body.lang!==undefined){if(!['es','en'].includes(body.lang))fail(400,'Idioma inválido');preferences.lang=body.lang}
+    const preferences=normalizePreferences(body);
     store.update(user.id,{preferences});send(200,{ok:true,preferences});return;
    }
    if(p==='/api/profile'&&req.method==='PUT'){

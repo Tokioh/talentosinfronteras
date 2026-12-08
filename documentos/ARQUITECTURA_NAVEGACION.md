@@ -17,7 +17,8 @@
 | `#how` | Explicar el proceso en tres pasos. |
 | `#company` | Explicar el servicio empresarial sin mostrar controles privados. |
 | `#login` | Iniciar sesión; tarjetas de prueba solo cuando están habilitadas. |
-| `#register` | Crear cuenta y elegir candidato o empresa. |
+| `#register` | Crear cuenta de candidato o empresa y elegir preferencias de accesibilidad opcionales con vista previa. |
+| `#preferences` | Ajustar la presentación de la plataforma, con o sin sesión. |
 
 La cabecera pública sustituye al menú lateral. Los detalles de una vacante pueden consultarse sin cuenta; postular requiere autenticación. La API pública solo devuelve vacantes publicadas, no perfiles ni postulaciones. No se incluyen identificadores privados de propietario en esa respuesta.
 
@@ -29,6 +30,7 @@ La cabecera pública sustituye al menú lateral. Los detalles de una vacante pue
 - **Mensajes:** selector de conversación, historial y envío; conserva la conversación seleccionada al actualizar.
 - **Perfil y currículum:** presentación profesional.
 - **Ajustes privados:** configuración separada del perfil compartible.
+- **Ajustes de accesibilidad:** preferencias de presentación guardadas en la cuenta.
 - **Ayuda y revisión:** solicitudes al equipo revisor.
 
 ## Espacio de empresa
@@ -39,12 +41,14 @@ La cabecera pública sustituye al menú lateral. Los detalles de una vacante pue
 - **Candidaturas recibidas:** perfiles autorizados y cambios de estado.
 - **Mensajes:** conversaciones con candidatos de sus postulaciones.
 - **Perfil de empresa** y **Ayuda**.
+- **Ajustes de accesibilidad:** preferencias de presentación guardadas en la cuenta.
 
 ## Espacio de revisor
 
 - **Resumen de revisión:** pendientes/resueltas.
 - **Solicitudes de revisión:** bandeja y respuesta.
 - **Mi perfil**.
+- **Ajustes de accesibilidad:** elección y modificación después de iniciar sesión con la cuenta creada por el operador.
 
 ## Reglas de orientación
 

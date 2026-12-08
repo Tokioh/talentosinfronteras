@@ -62,14 +62,6 @@ function applyStaticI18n(){
  setAttr('.public-nav','aria-label',tr('Navegación pública','Public navigation'));
  setAttr('aside nav','aria-label',tr('Navegación principal','Main navigation'));
  set('#access-link',tr('Adaptar la página','Adapt this page'));
- set('.access-kicker',tr('A TU MANERA','YOUR WAY'));
- set('#access-title',tr('Preferencias de accesibilidad','Accessibility preferences'));
- set('#access-description',tr('Elige un perfil rápido o personaliza cada ajuste. Los cambios se guardan en este navegador y, si inicias sesión, en tu cuenta.','Pick a quick preset or customize each setting. Changes are saved in this browser and, when signed in, to your account.'));
- set('#access-presets-heading',tr('Opciones rápidas','Quick options'));
- set('.access-footer>p',tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'));
- set('#open-aac-tool',tr('Comunicador Texto a Voz','Text-to-Speech Communicator'));
- set('#open-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
- set('#reset-preferences',tr('Restablecer preferencias','Reset preferences'));
  set('footer>span',tr('Los registros se guardan en el servidor. Tú decides qué ajustes compartir. Los mensajes se entregan dentro del portal.','Records are saved on the server. You decide which accommodations to share. Messages are delivered inside the portal.'));
  set('#footer-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
  const topLink=document.querySelector('#back-to-top');

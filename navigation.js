@@ -9,7 +9,7 @@ function getRoleMenus(){
    ['messages',tr('Mensajes','Messages'),'▱'],
    ['profile',tr('Perfil y currículum','Profile & resume'),'◉'],
    ['adjustments',tr('Ajustes privados','Private accommodations'),'☷'],
-   ['preferences',tr('Cómo uso la plataforma','How I use the platform'),'◐'],
+   ['preferences',tr('Ajustes de accesibilidad','Accessibility settings'),'◐'],
    ['reviews',tr('Ayuda y revisión','Help & review'),'♧']
   ],
   company:[
@@ -19,14 +19,14 @@ function getRoleMenus(){
    ['applications',tr('Candidaturas recibidas','Applications received'),'◉'],
    ['messages',tr('Mensajes','Messages'),'▱'],
    ['profile',tr('Perfil de empresa','Company profile'),'☷'],
-   ['preferences',tr('Cómo uso la plataforma','How I use the platform'),'◐'],
+   ['preferences',tr('Ajustes de accesibilidad','Accessibility settings'),'◐'],
    ['reviews',tr('Ayuda','Help'),'♧']
   ],
   reviewer:[
    ['dashboard',tr('Resumen de revisión','Reviewer overview'),'⌂'],
    ['reviews',tr('Solicitudes de revisión','Review requests'),'♧'],
    ['profile',tr('Mi perfil','My profile'),'◉'],
-   ['preferences',tr('Cómo uso la plataforma','How I use the platform'),'◐']
+   ['preferences',tr('Ajustes de accesibilidad','Accessibility settings'),'◐']
   ]
  };
 }
@@ -44,7 +44,7 @@ function syncNavigation(){
  document.querySelectorAll('.brand').forEach(a=>a.href=me?'#dashboard':'#home');
 }
 function authForm(register=false){
- return `<form data-action="${register?'register':'login'}"><div class="form-grid">${register?field('name',tr('Nombre o empresa','Name or company')):''}${field('email',tr('Correo electrónico','Email address'),'','email')}${field('password',register?tr('Contraseña (mínimo 12 caracteres)','Password (at least 12 characters)'):tr('Contraseña','Password'),'','password')}${register?`<label class="field">${esc(tr('Tipo de cuenta','Account type'))}<select name="role"><option value="candidate">${esc(tr('Busco empleo','Job seeker'))}</option><option value="company">${esc(tr('Represento a una empresa','Company representative'))}</option></select></label>`:''}</div><div class="actions"><button>${register?esc(tr('Crear mi cuenta','Create my account')):`${esc(tr('Entrar a mi espacio','Sign in to my space'))} <span aria-hidden="true">→</span>`}</button></div></form>`;
+ return `<form data-action="${register?'register':'login'}"><div class="form-grid">${register?field('name',tr('Nombre o empresa','Name or company')):''}${field('email',tr('Correo electrónico','Email address'),'','email')}${field('password',register?tr('Contraseña (mínimo 12 caracteres)','Password (at least 12 characters)'):tr('Contraseña','Password'),'','password')}${register?`<label class="field">${esc(tr('Tipo de cuenta','Account type'))}<select name="role"><option value="candidate">${esc(tr('Busco empleo','Job seeker'))}</option><option value="company">${esc(tr('Represento a una empresa','Company representative'))}</option></select></label>`:''}</div>${register?registrationPreferencesHtml():''}<div class="actions"><button>${register?esc(tr('Crear mi cuenta','Create my account')):`${esc(tr('Entrar a mi espacio','Sign in to my space'))} <span aria-hidden="true">→</span>`}</button></div></form>`;
 }
 function publicJobCard(j){
  return `<article class="job"><div class="job-top"><span class="company-icon" aria-hidden="true">${esc(j.company.charAt(0).toLowerCase())}</span><div><div class="company-name">${esc(j.company)}</div><div class="company-category">${esc(tr('Oportunidad laboral','Job opportunity'))}</div></div></div><h2>${esc(j.title)}</h2><div class="job-meta">${esc(j.city)} · ${esc(modeLabel(j.mode))}</div><div class="tags">${j.skills.split(',').slice(0,3).map(s=>`<span class="tag">${esc(s.trim())}</span>`).join('')}</div><div class="job-actions"><span>${esc(j.salary)}</span><button data-public-detail="${esc(j.id)}">${esc(tr('Ver oportunidad','View opportunity'))} <span aria-hidden="true">↗</span></button></div></article>`;
@@ -54,7 +54,7 @@ async function renderPublic(){
  if(view==='login'||view==='register'){
   const register=view==='register';
   $('#content').innerHTML=`<div class="auth-page">${heading(tr('Tu próximo paso','Your next step'),register?tr('Crea tu espacio.','Create your space.'):tr('Qué bueno tenerte de vuelta.','Welcome back.'),register?tr('Elige cómo quieres participar en TalentoSinBarreras.','Choose how you want to join TalentoSinBarreras.'):tr('Accede a tus oportunidades, postulaciones y conversaciones.','Access your opportunities, applications, and conversations.'))}<section class="panel">${authForm(register)}${register?`<p class="help">${esc(tr('El perfil de empresa es autodeclarado. No incluyas información médica innecesaria.','Company profiles are self-declared. Do not include unnecessary medical information.'))}</p>`:demoCards()}<p class="help">${register?tr('¿Ya tienes cuenta? <a href="#login">Inicia sesión</a>','Already have an account? <a href="#login">Sign in</a>'):tr('¿Primera vez aquí? <a href="#register">Crea una cuenta</a>','First time here? <a href="#register">Create an account</a>')}</p></section><a class="text" href="#jobs"><span aria-hidden="true">←</span> ${esc(tr('Seguir explorando vacantes','Keep exploring jobs'))}</a></div>`;
-  bindForms();bindDemoCards();return;
+  bindForms();bindDemoCards();if(register)bindRegistrationPreferences();return;
  }
  if(view==='how'||view==='company'){
   const company=view==='company';

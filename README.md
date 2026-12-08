@@ -24,7 +24,7 @@ Incluye sintaxis, tres suites del prototipo y una suite de plataforma: autentica
 
 ## Navegación
 
-La portada es pública: inicio, vacantes, cómo funciona y empresas. Login y registro tienen páginas separadas. Tras acceder se muestra un resumen y menú adaptados al rol: candidato, empresa o revisor. Publicación, gestión de vacantes, postulaciones y mensajes son destinos separados.
+La portada es pública: inicio, vacantes, cómo funciona y empresas. Login y registro tienen páginas separadas. Tras acceder se muestra un resumen y menú adaptados al rol: candidato, empresa o revisor. Publicación, gestión de vacantes, postulaciones y mensajes son destinos separados. Los tres roles pueden abrir **Ajustes de accesibilidad** desde su menú.
 
 Mapa y decisiones: **[ARQUITECTURA_NAVEGACION.md](documentos/ARQUITECTURA_NAVEGACION.md)**.
 
@@ -36,7 +36,7 @@ Mapa y decisiones: **[ARQUITECTURA_NAVEGACION.md](documentos/ARQUITECTURA_NAVEGA
 - Postulaciones con copia del perfil y cambios de estado autorizados.
 - Mensajería interna entre candidato y empresa de la postulación.
 - Solicitudes de revisión con bandeja para revisores provisionados por el operador.
-- Diez preferencias visuales. Afinidad explicada por coincidencias de competencias, no IA entrenada.
+- Preferencias de accesibilidad opcionales al registrarse, con vista previa y edición posterior. Se guardan por cuenta; el revisor, cuya cuenta crea el operador, puede elegirlas después de iniciar sesión. Estas preferencias no se incluyen en las postulaciones. Afinidad explicada por coincidencias de competencias, no IA entrenada.
 
 Los mensajes se entregan dentro del portal; no hay correo ni notificaciones externas. El operador debe asignar personas al rol revisor. Los perfiles empresariales son autodeclarados, no verificados.
 
