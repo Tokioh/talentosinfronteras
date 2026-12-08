@@ -47,7 +47,7 @@ function authForm(register=false){
  return `<form data-action="${register?'register':'login'}"><div class="form-grid">${register?field('name',tr('Nombre o empresa','Name or company')):''}${field('email',tr('Correo electrónico','Email address'),'','email')}${field('password',register?tr('Contraseña (mínimo 12 caracteres)','Password (at least 12 characters)'):tr('Contraseña','Password'),'','password')}${register?`<label class="field">${esc(tr('Tipo de cuenta','Account type'))}<select name="role"><option value="candidate">${esc(tr('Busco empleo','Job seeker'))}</option><option value="company">${esc(tr('Represento a una empresa','Company representative'))}</option></select></label>`:''}</div>${register?registrationPreferencesHtml():''}<div class="actions"><button>${register?esc(tr('Crear mi cuenta','Create my account')):`${esc(tr('Entrar a mi espacio','Sign in to my space'))} <span aria-hidden="true">→</span>`}</button></div></form>`;
 }
 function publicJobCard(j){
- return `<article class="job"><div class="job-top"><span class="company-icon" aria-hidden="true">${esc(j.company.charAt(0).toLowerCase())}</span><div><div class="company-name">${esc(j.company)}</div><div class="company-category">${esc(tr('Oportunidad laboral','Job opportunity'))}</div></div></div><h2>${esc(j.title)}</h2><div class="job-meta">${esc(j.city)} · ${esc(modeLabel(j.mode))}</div><div class="tags">${j.skills.split(',').slice(0,3).map(s=>`<span class="tag">${esc(s.trim())}</span>`).join('')}</div><div class="job-actions"><span>${esc(j.salary)}</span><button data-public-detail="${esc(j.id)}">${esc(tr('Ver oportunidad','View opportunity'))} <span aria-hidden="true">↗</span></button></div></article>`;
+ return `<article class="job"><div class="job-top"><span class="company-icon" aria-hidden="true">${esc(j.company.charAt(0).toLowerCase())}</span><div><div class="company-name">${esc(j.company)}</div><div class="company-category">${esc(tr('Oportunidad laboral','Job opportunity'))}</div></div><div class="job-top-actions">${jobAudioButtonHtml(j)}</div></div><h2>${esc(j.title)}</h2><div class="job-meta">${esc(j.city)} · ${esc(modeLabel(j.mode))}</div><div class="tags">${j.skills.split(',').slice(0,3).map(s=>`<span class="tag">${esc(s.trim())}</span>`).join('')}</div><div class="job-actions"><span>${esc(j.salary)}</span><button data-public-detail="${esc(j.id)}">${esc(tr('Ver oportunidad','View opportunity'))} <span aria-hidden="true">↗</span></button></div></article>`;
 }
 async function renderPublic(){
  if(!['home','jobs','how','company','login','register'].includes(view)){history.replaceState(null,'','#login');view='login'}
@@ -73,7 +73,7 @@ async function renderPublic(){
  }
  bindPublicDetails();
 }
-function bindPublicDetails(){document.querySelectorAll('[data-public-detail]').forEach(b=>b.onclick=()=>openOpportunity(b.dataset.publicDetail))}
+function bindPublicDetails(){document.querySelectorAll('[data-public-detail]').forEach(b=>b.onclick=()=>openOpportunity(b.dataset.publicDetail));bindJobAudioButtons($('#content'))}
 async function renderDashboard(){
  const company=me.role==='company',reviewer=me.role==='reviewer';
  const records=await api(reviewer?'reviews':'applications');

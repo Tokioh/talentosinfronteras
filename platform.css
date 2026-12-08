@@ -99,6 +99,21 @@ body.colorblind-safe .password-toggle[aria-pressed=true]{background:#e4f0fa;colo
 .job .job-actions>span{max-width:60%}
 .job .company-icon{flex-shrink:0}
 .job .saved{min-width:44px}
+.job-top-actions{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.job-top-actions .saved{margin-left:0}
+.job-audio{display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--green)}
+.job-audio:hover{border-color:var(--green);background:#edf4ed;filter:none}
+.job-audio[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.audio-icon{display:block;width:20px;height:20px;flex:none}
+#read-opportunity{display:inline-flex;align-items:center;gap:6px}
+body.large-targets .job-audio{min-width:54px;min-height:54px}
+body.contrast .job-audio{background:#fff!important;color:#004b2c!important;border-color:#004b2c!important}
+body.contrast .job-audio[aria-pressed=true]{background:#004b2c!important;color:#fff!important;border-color:#000!important}
+body.dark-contrast .job-audio{background:#171f1d!important;color:#7ee3bd!important;border-color:#9fb5ac!important}
+body.dark-contrast .job-audio[aria-pressed=true]{background:#7ee3bd!important;color:#0b1c15!important;border-color:#7ee3bd!important}
+body.warm-theme .job-audio{background:#fbf6ec;color:#145243;border-color:#b6a68d}
+body.colorblind-safe .job-audio{background:#fff;color:#005a9c;border-color:#005a9c}
+body.colorblind-safe .job-audio[aria-pressed=true]{background:#005a9c!important;color:#fff!important}
 .job h2{font-size:18px;line-height:1.45;margin:15px 0 8px}
 .platform-list .list-record>p,.platform-message{white-space:pre-wrap}
 .platform-list .list-record h2{font-size:19px}
@@ -189,6 +204,8 @@ body.preset-deaf .channel-callout{border-left-width:6px;border:2px solid var(--g
 .access-quick-controls .field{gap:6px;min-width:0}
 .speech-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .field .speech-controls select{width:auto;min-width:92px;flex:none}
+.speech-voice-label{display:grid;gap:6px;margin-top:8px;font-size:.88rem;font-weight:600;min-width:0}
+.speech-voice-select{width:100%;min-width:0}
 .access-footer-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 
 /* Real typographic scaling (replacing non-standard zoom) */

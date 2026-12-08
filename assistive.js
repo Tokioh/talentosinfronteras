@@ -74,34 +74,82 @@ function glossaryHtml(open=false){
  return `<details class="glossary-card" ${open?'open':''}><summary><span aria-hidden="true">?</span> ${esc(tr('Glosario en lenguaje claro','Plain-language glossary'))}</summary><dl class="glossary-list">${getGlossaryTerms().map(([term,def])=>`<div><dt>${esc(term)}</dt><dd>${esc(def)}</dd></div>`).join('')}</dl></details>`;
 }
 
-// 1. Speech synthesis (Read Aloud & AAC Voice)
+// 1. Speech synthesis (Read Aloud, Voice Selection & AAC Voice)
+const AUDIO_PLAY_SVG='<svg class="audio-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>';
+const AUDIO_STOP_SVG='<svg class="audio-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const SpeechTool={
  rate:1,
+ voiceURI:(()=>{try{return localStorage.getItem('tsb-speech-voice')||''}catch{return ''}})(),
  speaking:false,
+ activeKey:'',
+ listeners:new Set(),
  supported(){return typeof window!=='undefined'&&'speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined'},
+ getVoices(){
+  if(!this.supported())return [];
+  try{
+   const list=window.speechSynthesis.getVoices()||[];
+   const langPrefix=isEn()?'en':'es';
+   return [...list].sort((a,b)=>{
+    const aMatch=String(a.lang||'').toLowerCase().startsWith(langPrefix)?0:1;
+    const bMatch=String(b.lang||'').toLowerCase().startsWith(langPrefix)?0:1;
+    if(aMatch!==bMatch)return aMatch-bMatch;
+    return String(a.name||'').localeCompare(String(b.name||''));
+   });
+  }catch{return []}
+ },
+ selectedVoice(){
+  if(!this.voiceURI)return null;
+  return this.getVoices().find(v=>v.voiceURI===this.voiceURI||v.name===this.voiceURI)||null;
+ },
+ setVoice(uri){
+  this.voiceURI=String(uri||'');
+  try{if(this.voiceURI)localStorage.setItem('tsb-speech-voice',this.voiceURI);else localStorage.removeItem('tsb-speech-voice')}catch{}
+  document.querySelectorAll('.speech-voice-select').forEach(s=>{s.value=this.voiceURI});
+ },
+ voiceOptionsHtml(){
+  const voices=this.getVoices();
+  const langPrefix=isEn()?'en':'es';
+  const primary=voices.filter(v=>String(v.lang||'').toLowerCase().startsWith(langPrefix));
+  const other=voices.filter(v=>!String(v.lang||'').toLowerCase().startsWith(langPrefix));
+  const opt=v=>`<option value="${esc(v.voiceURI||v.name)}" ${(this.voiceURI===v.voiceURI||this.voiceURI===v.name)?'selected':''}>${esc(v.name)}${v.lang?` (${esc(v.lang)})`:''}</option>`;
+  return `<option value="">${esc(tr('Voz predeterminada','Default voice'))}</option>`
+   +(primary.length?`<optgroup label="${esc(tr('Español','English'))}">${primary.map(opt).join('')}</optgroup>`:'')
+   +(other.length?`<optgroup label="${esc(tr('Otras voces disponibles','Other available voices'))}">${other.map(opt).join('')}</optgroup>`:'');
+ },
+ syncVoiceSelects(){
+  const sels=document.querySelectorAll('.speech-voice-select');
+  if(!sels.length||typeof esc!=='function')return;
+  const html=this.voiceOptionsHtml();
+  sels.forEach(sel=>{sel.innerHTML=html;sel.value=this.voiceURI});
+ },
+ notify(){this.listeners.forEach(fn=>{try{fn(this.activeKey,this.speaking)}catch{}})},
  stop(){
   if(this.supported()){try{window.speechSynthesis.cancel()}catch{}}
-  this.speaking=false;
+  this.speaking=false;this.activeKey='';this.notify();
  },
- speak(text,onDone){
+ speak(text,onDone,key=''){
   const clean=String(text||'').replace(/\s+/g,' ').trim();
   if(!clean){say(tr('No hay texto para leer en voz alta.','There is no text to read aloud.'));return}
   if(!this.supported()){say(tr('Tu navegador no dispone de síntesis de voz integrada.','Your browser does not support built-in speech synthesis.'));return}
   this.stop();
   try{
    const u=new SpeechSynthesisUtterance(clean);
-   u.lang=speechLang();
+   const voice=this.selectedVoice();
+   if(voice){u.voice=voice;u.lang=voice.lang||speechLang()}else u.lang=speechLang();
    u.rate=this.rate;
-   this.speaking=true;
-   u.onend=()=>{this.speaking=false;onDone?.()};
-   u.onerror=()=>{this.speaking=false;onDone?.()};
+   this.speaking=true;this.activeKey=key;this.notify();
+   const finish=()=>{if(this.activeKey===key){this.speaking=false;this.activeKey='';this.notify()}onDone?.()};
+   u.onend=finish;u.onerror=finish;
    window.speechSynthesis.speak(u);
   }catch{
-   this.speaking=false;
+   this.speaking=false;this.activeKey='';this.notify();
    say(tr('No se pudo iniciar la lectura en voz alta.','Could not start read aloud.'));
   }
  }
 };
+if(typeof window!=='undefined'&&'speechSynthesis' in window){
+ try{window.speechSynthesis.addEventListener?.('voiceschanged',()=>SpeechTool.syncVoiceSelects())}catch{}
+}
 
 // 2. Voice dictation (Web Speech Recognition with live interim preview & robust error handling)
 const DictationTool={
