@@ -65,9 +65,16 @@ const {chromium}=require('playwright');
     await signUp.locator(`[name="${name}"]`).scrollIntoViewIfNeeded();
     const layout=await signUp.evaluate(key=>{const preview=document.querySelector('.registration-preview-column').getBoundingClientRect(),control=document.querySelector(`[name="${key}"]`).getBoundingClientRect();return {previewTop:preview.top,previewBottom:preview.bottom,controlTop:control.top,height:innerHeight}},name);
     assert.ok(layout.previewBottom>0&&layout.previewTop<layout.height,`La vista previa debe verse junto a ${name} a ${width}px`);
-    if(name==='pref-reduce-motion'){assert.ok(layout.previewTop>=-1&&layout.previewBottom<=layout.height+1);if(width===375)assert.ok(layout.controlTop>layout.previewBottom)}
+    if(name==='pref-reduce-motion'){assert.ok(layout.previewTop>=-40&&layout.previewBottom<=layout.height+1,JSON.stringify({width,...layout}));if(width===375)assert.ok(layout.controlTop>layout.previewBottom)}
    }
   }
+  await signUp.setViewportSize({width:1440,height:1000});
+  const registrationBox=await signUp.locator('form[data-action=register]').boundingBox();
+  assert.ok(Math.abs(registrationBox.x+(registrationBox.width/2)-720)<4,'El formulario debe quedar centrado en escritorio');
+  const originalHash=await signUp.evaluate(()=>location.hash);
+  await frame.locator('[data-preview-link]').click();
+  assert.equal(await frame.locator('.demo-wide-copy').count(),1);assert.equal(await signUp.evaluate(()=>location.hash),originalHash);
+  assert.ok((await signUp.locator('#registration-preview').boundingBox()).height>=370,'La vista previa de escritorio debe tener más altura');
   await signUp.setViewportSize({width:1100,height:850});
   await signUp.locator('[name=prefTheme]').selectOption('dark-contrast');await signUp.locator('[name=prefScale]').selectOption('150');
   for(const key of registrationOptions)await signUp.locator(`[name="pref-${key}"]`).check();

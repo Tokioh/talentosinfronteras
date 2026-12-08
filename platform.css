@@ -113,13 +113,14 @@ body.left-aligned #content :is(p,h1,h2,h3){text-align:start!important}
 #access-panel .access-footer{flex-wrap:wrap;border-top:1px solid #cddad2;padding-top:18px}
 .registration-preferences{min-width:0;margin:24px 0;padding:20px;border:1px solid #71877d;border-radius:14px}
 .registration-preferences legend{font-weight:700;padding:0 6px}
-.auth-page:has(form[data-action=register]){max-width:1160px}
-.auth-page form[data-action=register]>.form-grid{max-width:720px}
+.auth-page:has(form[data-action=register]){max-width:1120px}
+.auth-page form[data-action=register]{max-width:1000px;margin-inline:auto}
+.auth-page form[data-action=register]>.form-grid{max-width:720px;margin-inline:auto}
 .registration-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,.85fr);grid-template-areas:'primary preview' 'granular preview';gap:16px 20px;align-items:start}
 .registration-primary-controls{grid-area:primary;min-width:0}
 .registration-primary-controls>.help{margin:0 0 16px}
 .registration-granular-controls{grid-area:granular;min-width:0}
-.registration-preview-column{grid-area:preview;position:sticky;top:16px;align-self:start;min-width:0;z-index:1}
+.registration-preview-column{grid-area:preview;position:sticky;top:48px;align-self:start;min-width:0;z-index:1}
 .registration-preview-column .preference-preview{margin:0}
 .registration-preview-column>#registration-preview-summary{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .registration-layout .registration-preference-checks{grid-template-columns:1fr}
@@ -137,7 +138,7 @@ body.left-aligned #content :is(p,h1,h2,h3){text-align:start!important}
 .preference-preview :is(h2,h3){margin:0 0 6px}
 .preference-preview .help{margin:0 0 10px}
 .preference-preview iframe{display:block;width:100%;height:410px;border:2px solid #71877d;border-radius:8px;background:#fff}
-.registration-preview-column .preference-preview iframe{max-height:calc(100vh - 165px)}
+.registration-preview-column .preference-preview iframe{max-height:calc(100vh - 125px);min-height:340px}
 .demo-wide-copy{text-align:center;line-height:1.6;margin:12px 0}
 body.large .preview-main .hero h1{font-size:2.35rem!important}
 body.text-scale-150 .preview-main .hero h1{font-size:2.6rem!important}
@@ -297,6 +298,6 @@ body.colorblind-safe .lang-switch .lang-btn{color:#005a9c;background:transparent
 body.colorblind-safe .lang-switch .lang-btn[aria-pressed=true]{background:#005a9c!important;color:#fff!important}
 
 @media(max-width:1100px){.auth-layout{grid-template-columns:1fr}.account-name{max-width:100px}}
-@media(max-width:900px){.registration-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:'primary' 'preview' 'granular'}.registration-preview-column{top:0}.registration-preview-column .preference-preview{padding:10px;box-shadow:0 8px 20px #16352c1c}.registration-preview-column .preference-preview :is(h2,h3){font-size:1.1rem;line-height:1.25}.registration-preview-column .preference-preview iframe{max-height:clamp(130px,20vh,180px)}.registration-preview-column .preference-preview .help{font-size:11px;line-height:1.35}.registration-granular-controls :is(input,select){scroll-margin-top:310px}}
+@media(max-width:900px){.registration-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:'primary' 'preview' 'granular';max-width:740px;margin-inline:auto}.registration-preview-column{top:0}.registration-preview-column .preference-preview{padding:10px;box-shadow:0 8px 20px #16352c1c}.registration-preview-column .preference-preview :is(h2,h3){font-size:1.1rem;line-height:1.25}.registration-preview-column .preference-preview iframe{min-height:0;max-height:clamp(160px,25vh,210px)}.registration-preview-column .preference-preview .help{font-size:11px;line-height:1.35}.registration-granular-controls :is(input,select){scroll-margin-top:310px}}
 @media(max-width:720px){#account .account-name{display:none}#account .avatar{display:none}.header-actions{flex-wrap:wrap}.auth-layout{gap:16px}.job .job-actions>span{max-width:100%}.conditions-grid,.access-presets,.access-quick-controls,.registration-preference-grid,.registration-preference-checks{grid-template-columns:1fr}.filters label.filter:has(#condition-select){flex:1 1 100%;width:100%}#status{left:12px;right:12px;max-width:none}}
-@media(max-width:720px){.auth-page:has(form[data-action=register]) .panel{padding:12px}.registration-preferences{padding:12px}}
+@media(max-width:720px){.auth-page:has(form[data-action=register]) .panel{padding:12px}.auth-page form[data-action=register]{max-width:none}.registration-preferences{padding:12px}}
