@@ -13,6 +13,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
   const axe=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
   async function audit(page,role,route){await page.evaluate(axe);const result=await page.evaluate(async()=>window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']}}));report.push({role,route,violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:result.incomplete.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))})}
+  async function auditPreview(page,role,route,id){const body=page.frameLocator(id).locator('body');await page.frameLocator(id).locator('.demo-wide-copy').waitFor();await body.evaluate(axe);const result=await body.evaluate(async()=>window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']}}));report.push({role,route:route+'-preview',violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:result.incomplete.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))})}
   const scans=[['public',['home','jobs','how','company','login','register','preferences']],['candidate',['dashboard','jobs','profile','adjustments','applications','messages','reviews','preferences']],['company',['dashboard','company','publish','applications','messages','profile','reviews','preferences']],['reviewer',['dashboard','reviews','profile','preferences']]];
   for(const [role,routes] of scans){
    const context=await browser.newContext({viewport:{width:1280,height:900}});const page=await context.newPage();
@@ -20,6 +21,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    for(const route of routes){
     await page.goto(base+'/?audit='+role+'-'+route+'#'+route);await page.locator('#content h1').waitFor();
     await audit(page,role,route);
+    if(route==='register'||route==='preferences')await auditPreview(page,role,route,route==='register'?'#registration-preview':'#settings-preview');
     if(role==='public'&&route==='login'){
      await page.locator('form[data-action=login] button').click();
      assert.equal(await page.locator('.form-errors:focus').count(),1);

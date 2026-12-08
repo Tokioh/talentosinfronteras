@@ -36,7 +36,7 @@ Mapa y decisiones: **[ARQUITECTURA_NAVEGACION.md](documentos/ARQUITECTURA_NAVEGA
 - Postulaciones con copia del perfil y cambios de estado autorizados.
 - Mensajería interna entre candidato y empresa de la postulación.
 - Solicitudes de revisión con bandeja para revisores provisionados por el operador.
-- Preferencias de accesibilidad opcionales al registrarse, con vista previa y edición posterior. Se guardan por cuenta; el revisor, cuya cuenta crea el operador, puede elegirlas después de iniciar sesión. Estas preferencias no se incluyen en las postulaciones. Afinidad explicada por coincidencias de competencias, no IA entrenada.
+- Preferencias de accesibilidad opcionales al registrarse: tema, tamaño de texto y once ajustes individuales combinables, con una muestra que usa los estilos reales del sitio. Se guardan por cuenta y pueden editarse después; el revisor, cuya cuenta crea el operador, las elige al iniciar sesión. Estas preferencias no se incluyen en las postulaciones. Afinidad explicada por coincidencias de competencias, no IA entrenada.
 
 Los mensajes se entregan dentro del portal; no hay correo ni notificaciones externas. El operador debe asignar personas al rol revisor. Los perfiles empresariales son autodeclarados, no verificados.
 

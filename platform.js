@@ -411,22 +411,46 @@ if(!localStorage.getItem('tsb-platform-lang')&&(visual.lang==='en'||visual.lang=
 let activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
+const GRANULAR_PREFERENCES=getPreferenceGroups().flatMap(([,items])=>items.map(([key])=>key));
+function previewFrameSource(){
+ return `<!doctype html><html lang="${currentLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/accessibility.css"><link rel="stylesheet" href="/platform.css"><style>
+ body{min-width:0}.preview-main{padding:18px!important;min-height:0!important}.preview-main .hero{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px;margin:0 0 12px}.preview-main .hero h1{font-size:1.5rem;margin:0 0 8px}.preview-main .hero p{margin:0}.preview-main .hero-art{flex:none;width:52px;height:52px;border-radius:50%;background:#d8e9df;border:2px solid #17614f}.preview-main .hero-art:before{content:'✦';display:grid;place-items:center;width:100%;height:100%;font-size:27px;color:#17614f}.preview-main .results-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:12px}.preview-main .job,.preview-main .rail-card{margin:0;padding:14px}.preview-main .job h2{margin:0 0 8px}.preview-main .demo-copy{text-align:center;max-width:none}.preview-main .demo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.preview-main #status{position:static;transform:none;display:block;max-width:none;margin:12px 0 0;box-shadow:none}.preview-main .demo-motion{display:flex;align-items:center;gap:12px;margin-top:12px}.preview-main .demo-motion span{display:inline-block;animation:previewMove 1.5s ease-in-out infinite alternate}@keyframes previewMove{to{transform:translateX(22px)}}body.dark-contrast .preview-main .hero-art{background:#203830;border-color:#7ee3bd}body.dark-contrast .preview-main .hero-art:before{color:#7ee3bd}@media(max-width:480px){.preview-main .results-layout{grid-template-columns:1fr}.preview-main .rail{display:none}}
+ .preview-main .hero-art{display:grid}@media(max-width:480px){.preview-main .rail{display:block}}
+ </style></head><body><div id="reading-guide-bar" aria-hidden="true"></div><main class="preview-main"><section class="hero"><div><h1>${esc(tr('Una oportunidad para ti','An opportunity for you'))}</h1><p>${esc(tr('Prueba cómo se presenta el contenido.','See how the content is presented.'))}</p></div><div class="hero-art" aria-hidden="true"></div></section><div class="results-layout"><article class="job"><h2>${esc(tr('Analista de soporte','Support analyst'))}</h2><p class="demo-copy">${esc(tr('Lee esta oportunidad con calma. Comprueba el espaciado, la longitud de línea, la tipografía y la alineación del texto antes de guardar tus preferencias.','Read this opportunity at your pace. Check the spacing, line length, font, and text alignment before saving your preferences.'))}</p><div class="demo-actions"><a class="button-link secondary" href="#ejemplo">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button type="button">${esc(tr('Probar foco','Try focus'))}</button></div><div id="status">${esc(tr('Aviso visible de ejemplo','Sample visual alert'))}</div><p class="demo-motion"><span aria-hidden="true">●</span>${esc(tr('Movimiento de ejemplo','Sample movement'))}</p></article><aside class="rail"><div class="rail-card"><strong>${esc(tr('Panel secundario','Secondary panel'))}</strong><p>${esc(tr('Se oculta en lectura fácil.','Hidden in easy-read mode.'))}</p></div></aside></div></main></body></html>`;
+}
+function preferencePreviewHtml(id,title,level=3){
+ return `<div class="preference-preview"><h${level}>${esc(title)}</h${level}><p class="help">${esc(tr('Esta muestra usa los estilos de la plataforma. Usa Tab para comprobar el foco y desplázate dentro si hace falta. El movimiento se detiene al reducirlo.','This sample uses the platform styles. Use Tab to check focus and scroll inside if needed. Movement stops when reduced.'))}</p><iframe id="${id}" title="${esc(title)}" srcdoc="${esc(previewFrameSource())}"></iframe></div>`;
+}
+function updatePreferencePreview(frame,prefs){
+ if(!frame)return;
+ const theme=prefs.theme||(prefs.contrast?'contrast':'default'),scale=String(prefs.textScale||(prefs.large?'125':'100'));
+ frame.dataset.theme=theme;frame.dataset.scale=scale;
+ const body=frame.contentDocument?.body;if(!body)return;
+ const layout=body.querySelector('.results-layout');if(!layout)return;
+ frame.contentDocument.title=tr('Muestra de ajustes de accesibilidad','Accessibility settings sample');
+ body.querySelector('main').setAttribute('aria-label',tr('Contenido de muestra','Sample content'));
+ body.querySelector('aside').setAttribute('aria-label',tr('Panel secundario de muestra','Sample secondary panel'));
+ if(!body.querySelector('.demo-wide-copy')){
+  const copy=frame.contentDocument.createElement('p');copy.className='demo-wide-copy';
+  copy.textContent=tr('Esta línea de ejemplo ocupa el ancho de la página para que puedas comparar su longitud, alineación y espaciado al activar cada ajuste de lectura.','This sample line spans the page so you can compare its length, alignment, and spacing as you change reading settings.');
+  layout.before(copy);
+ }
+ body.className=[theme!=='default'?theme:'',scale==='125'?'large':scale==='150'?'text-scale-150':'',...GRANULAR_PREFERENCES.filter(key=>prefs[key]===true||(key==='reduce-motion'&&systemMotion.matches)),prefs.preset==='deaf'?'preset-deaf':''].filter(Boolean).join(' ');
+ frame.contentDocument.documentElement.lang=currentLang;
+ frame.style.height=Math.min(Math.max(body.scrollHeight+4,410),900)+'px';
+}
 function registrationPreferencesHtml(){
  const theme=visual.theme||(visual.contrast?'contrast':'default'),scale=String(visual.textScale||(visual.large?'125':'100'));
  const themes=[['default',tr('Predeterminado','Default')],['contrast',tr('Contraste claro','Light contrast')],['dark-contrast',tr('Contraste oscuro','Dark contrast')],['warm-theme',tr('Fondo cálido','Warm background')],['colorblind-safe',tr('Azul y ámbar','Blue and amber')]];
- const checks=[['spaced',tr('Más espacio para leer','More reading space')],['reduce-motion',tr('Menos movimiento','Less motion')],['large-targets',tr('Controles más grandes','Larger controls')],['underlined',tr('Enlaces subrayados','Underlined links')],['strong-focus',tr('Foco de teclado más visible','More visible keyboard focus')]];
- return `<fieldset class="registration-preferences"><legend>${esc(tr('Cómo prefieres usar la plataforma (opcional)','How you prefer to use the platform (optional)'))}</legend><p class="help">${esc(tr('Prueba las opciones en el ejemplo. Puedes cambiarlas después en «Ajustes de accesibilidad». No se comparten con empresas.','Try the options in the example. You can change them later in “Accessibility settings”. They are not shared with employers.'))}</p><div class="registration-preference-grid"><label>${esc(tr('Tema visual','Visual theme'))}<select name="prefTheme">${themes.map(([value,label])=>`<option value="${value}" ${theme===value?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>${esc(tr('Tamaño de texto','Text size'))}<select name="prefScale"><option value="100" ${scale==='100'?'selected':''}>100 %</option><option value="125" ${scale==='125'?'selected':''}>125 %</option><option value="150" ${scale==='150'?'selected':''}>150 %</option></select></label></div><div class="registration-preference-checks">${checks.map(([key,label])=>`<label><input type="checkbox" name="pref-${key}" ${visual[key]===true?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div><div id="registration-preview" class="registration-preview" aria-labelledby="registration-preview-title"><h2 id="registration-preview-title">${esc(tr('Vista previa','Preview'))}</h2><p>${esc(tr('Analista de soporte · Remoto','Support analyst · Remote'))}</p><p>${esc(tr('Lee una oportunidad y comprueba cómo se ven el texto, los enlaces y los controles.','Read an opportunity and check how the text, links, and controls look.'))}</p><a href="#register" id="preview-link">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button id="preview-action" type="button" class="secondary">${esc(tr('Probar botón y foco','Try button and focus'))}</button></div><p id="registration-preview-summary" class="help" role="status"></p></fieldset>`;
+ return `<fieldset class="registration-preferences"><legend>${esc(tr('Cómo prefieres usar la plataforma (opcional)','How you prefer to use the platform (optional)'))}</legend><p class="help">${esc(tr('Elige funciones que te sirvan y combínalas. No necesitas indicar un diagnóstico. Puedes cambiarlas después en «Ajustes de accesibilidad»; no se comparten con empresas.','Choose and combine features that help you. You do not need to disclose a diagnosis. You can change them later in “Accessibility settings”; employers cannot see them.'))}</p><div class="registration-preference-grid"><label>${esc(tr('Tema visual','Visual theme'))}<select name="prefTheme">${themes.map(([value,label])=>`<option value="${value}" ${theme===value?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>${esc(tr('Tamaño de texto','Text size'))}<select name="prefScale"><option value="100" ${scale==='100'?'selected':''}>100 %</option><option value="125" ${scale==='125'?'selected':''}>125 %</option><option value="150" ${scale==='150'?'selected':''}>150 %</option></select></label></div>${getPreferenceGroups().map(([legend,items])=>`<fieldset class="registration-preference-group"><legend>${esc(legend)}</legend><div class="registration-preference-checks">${items.map(([key,label,desc])=>`<label><input type="checkbox" name="pref-${key}" ${visual[key]===true?'checked':''}><span><strong>${esc(label)}</strong><small>${esc(desc)}</small></span></label>`).join('')}</div></fieldset>`).join('')}${preferencePreviewHtml('registration-preview',tr('Vista previa de tus opciones','Preview of your options'),2)}<p id="registration-preview-summary" class="help" role="status"></p></fieldset>`;
 }
 function collectRegistrationPreferences(f){
- const next={...visual,lang:currentLang};delete next.preset;
+ const next={lang:currentLang};
  const theme=f.elements.prefTheme.value,scale=f.elements.prefScale.value;
- delete next.theme;delete next.contrast;delete next.textScale;delete next.large;
  if(theme!=='default')next.theme=theme;
  if(theme==='contrast')next.contrast=true;
- if(scale!=='100'){next.textScale=scale;next.large=scale==='125'}
- for(const key of ['spaced','reduce-motion','large-targets','underlined','strong-focus']){
-  delete next[key];if(f.elements['pref-'+key].checked)next[key]=true;
- }
+ if(scale!=='100'){next.textScale=scale;next.large=true}
+ for(const key of GRANULAR_PREFERENCES)if(f.elements['pref-'+key].checked)next[key]=true;
  return next;
 }
 function bindRegistrationPreferences(){
@@ -434,19 +458,19 @@ function bindRegistrationPreferences(){
  const preview=$('#registration-preview'),summary=$('#registration-preview-summary');
  const update=()=>{
   const prefs=collectRegistrationPreferences(f);
-  preview.dataset.theme=prefs.theme||'default';preview.dataset.scale=prefs.textScale||'100';
-  for(const key of ['spaced','reduce-motion','large-targets','underlined','strong-focus'])preview.classList.toggle('preview-'+key,prefs[key]===true);
-  const chosen=[f.elements.prefTheme.selectedOptions[0].textContent,`${f.elements.prefScale.value} %`,...['spaced','reduce-motion','large-targets','underlined','strong-focus'].filter(key=>f.elements['pref-'+key].checked).map(key=>f.elements['pref-'+key].closest('label').textContent.trim())];
-  summary.textContent=tr('Vista previa: ','Preview: ')+chosen.join(', ')+'.';
+  updatePreferencePreview(preview,prefs);
+  const count=GRANULAR_PREFERENCES.filter(key=>prefs[key]).length;
+  summary.textContent=tr(`Vista previa actualizada: ${count} ajustes individuales activos.`,`Preview updated: ${count} individual settings enabled.`);
  };
  f.querySelectorAll('.registration-preferences input,.registration-preferences select').forEach(el=>el.addEventListener('change',update));
- $('#preview-link').onclick=e=>e.preventDefault();$('#preview-action').onclick=()=>say(tr('Botón de ejemplo. Comprueba el tamaño y el foco.','Sample button. Check its size and focus.'));
+ preview.addEventListener('load',update);
  update();
 }
 function renderPreferencesView(){
  $('#content').innerHTML=heading(tr('A tu manera','Your way'),tr('Cómo uso la plataforma','How I use the platform'),tr('Estas preferencias solo cambian cómo ves y usas este sitio. No se comparten con las empresas ni son ajustes para el puesto de trabajo.','These preferences only change how you see and use this site. They are not shared with employers or workplace accommodations.'))+`
  <section id="access-panel" aria-labelledby="access-title"><div class="access-inner"><div class="access-heading"><div><h2 id="access-title">${esc(tr('Preferencias de accesibilidad','Accessibility preferences'))}</h2><p id="access-description">${esc(me?tr('Los cambios se guardan en tu cuenta y en este navegador.','Changes are saved to your account and this browser.'):tr('Puedes adaptar la página antes de crear una cuenta. Los cambios se guardan en este navegador.','You can adapt the page before creating an account. Changes are saved in this browser.'))}</p></div></div>
- <div class="access-body"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div><div id="settings-preview" class="registration-preview" aria-labelledby="settings-preview-title"><h3 id="settings-preview-title">${esc(tr('Vista previa de tus preferencias','Preview of your preferences'))}</h3><p>${esc(tr('Analista de soporte · Remoto','Support analyst · Remote'))}</p><p>${esc(tr('Los cambios también se aplican a la página. Prueba el texto, el enlace y el foco del botón.','Changes also apply to the page. Try the text, link, and button focus.'))}</p><a href="#preferences" id="settings-preview-link">${esc(tr('Ejemplo de enlace','Sample link'))}</a><button type="button" class="secondary" id="settings-preview-action">${esc(tr('Probar botón y foco','Try button and focus'))}</button></div><div id="preference-options" class="access-groups"></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
+ <div class="access-body"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div>${preferencePreviewHtml('settings-preview',tr('Vista previa de tus preferencias','Preview of your preferences'))}<div id="preference-options" class="access-groups"></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
+ $('#settings-preview').addEventListener('load',()=>updatePreferencePreview($('#settings-preview'),visual));
  renderPreferenceControls();applyPreferences();
 }
 function renderPreferenceControls(){
@@ -494,14 +518,12 @@ function renderPreferenceControls(){
  };
  $('#open-aac-tool').onclick=()=>openAacDialog(null);
  $('#open-a11y-help').onclick=()=>openA11yHelp();
- $('#settings-preview-link').onclick=e=>e.preventDefault();
- $('#settings-preview-action').onclick=()=>say(tr('Botón de ejemplo. Comprueba el tamaño y el foco.','Sample button. Check its size and focus.'));
  $('#reset-preferences').onclick=()=>{activePresetId='';visual={lang:currentLang};document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
 }
 function applyPreferences(){
  const theme=visual.theme||(visual.contrast?'contrast':'default');
  const scale=String(visual.textScale||(visual.large?'125':'100'));
- const preview=$('#settings-preview');if(preview){preview.dataset.theme=theme;preview.dataset.scale=scale;for(const key of ['spaced','reduce-motion','large-targets','underlined','strong-focus'])preview.classList.toggle('preview-'+key,visual[key]===true)}
+ updatePreferencePreview($('#settings-preview'),visual);
  for(const cls of THEME_CLASSES)document.body.classList.toggle(cls,cls===theme);
  document.body.classList.toggle('large',scale==='125');
  document.body.classList.toggle('text-scale-150',scale==='150');
