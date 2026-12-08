@@ -359,7 +359,7 @@ const handlers={
  async review(f){await api('reviews','POST',formData(f));await render();say(tr('Solicitud recibida en el servidor.','Request received on the server.'))},
  async resolve(f){await api('reviews/'+f.dataset.id,'PUT',formData(f));await render();say(tr('Solicitud resuelta.','Request resolved.'))}
 };
-async function navigate(){SpeechTool.stop();DictationTool.stop();clearStatus();view=VALID_VIEWS.has(location.hash.slice(1))?location.hash.slice(1):(me?'dashboard':'home');if($('#opportunity').open)$('#opportunity').close();await render();$('#content').focus()}
+async function navigate(){SpeechTool.stop();DictationTool.stop();clearStatus();view=VALID_VIEWS.has(location.hash.slice(1))?location.hash.slice(1):(me?'dashboard':'home');if($('#opportunity').open)$('#opportunity').close();await render();applyPreferences();$('#content').focus()}
 document.addEventListener('focusin',e=>{
  const status=$('#status');
  if(!status.contains(e.target))lastNonStatusFocus=e.target;
@@ -594,4 +594,4 @@ async function savePreferences(announcement){
 }
 applyStaticI18n();
 applyPreferences();
-Promise.all([api('me'),api('demo-accounts').catch(()=>[])]).then(([user,accounts])=>{me=user;demoAccounts=accounts;syncPreferencesFromAccount();if(!location.hash)view=me?'dashboard':'home';return render()}).catch(e=>say(tr('No se pudo conectar al servidor: ','Could not connect to server: ')+e.message));
+Promise.all([api('me'),api('demo-accounts').catch(()=>[])]).then(([user,accounts])=>{me=user;demoAccounts=accounts;syncPreferencesFromAccount();if(!location.hash)view=me?'dashboard':'home';return render().then(applyPreferences)}).catch(e=>say(tr('No se pudo conectar al servidor: ','Could not connect to server: ')+e.message));
