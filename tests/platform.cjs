@@ -59,6 +59,16 @@ const {chromium}=require('playwright');
   assert.equal(await frame.locator('.demo-wide-copy').evaluate(el=>getComputedStyle(el).textAlign),'center');
   assert.notEqual(await frame.locator('.hero-art').evaluate(el=>getComputedStyle(el).display),'none');
   assert.notEqual(await frame.locator('.rail').evaluate(el=>getComputedStyle(el).display),'none');
+  for(const width of [1100,375]){
+   await signUp.setViewportSize({width,height:850});
+   for(const name of ['prefTheme','pref-reduce-motion']){
+    await signUp.locator(`[name="${name}"]`).scrollIntoViewIfNeeded();
+    const layout=await signUp.evaluate(key=>{const preview=document.querySelector('.registration-preview-column').getBoundingClientRect(),control=document.querySelector(`[name="${key}"]`).getBoundingClientRect();return {previewTop:preview.top,previewBottom:preview.bottom,controlTop:control.top,height:innerHeight}},name);
+    assert.ok(layout.previewBottom>0&&layout.previewTop<layout.height,`La vista previa debe verse junto a ${name} a ${width}px`);
+    if(name==='pref-reduce-motion'){assert.ok(layout.previewTop>=-1&&layout.previewBottom<=layout.height+1);if(width===375)assert.ok(layout.controlTop>layout.previewBottom)}
+   }
+  }
+  await signUp.setViewportSize({width:1100,height:850});
   await signUp.locator('[name=prefTheme]').selectOption('dark-contrast');await signUp.locator('[name=prefScale]').selectOption('150');
   for(const key of registrationOptions)await signUp.locator(`[name="pref-${key}"]`).check();
   assert.equal(await signUp.locator('#registration-preview').getAttribute('data-theme'),'dark-contrast');
@@ -77,7 +87,7 @@ const {chromium}=require('playwright');
   const accountPage=await browser.newPage();await accountPage.goto(base+'/#login');
   await accountPage.locator('form[data-action=login] [name=email]').fill('candidate@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button').click();
   await accountPage.getByRole('heading',{name:'Hola, Candidata.',exact:true}).waitFor();assert.equal(await accountPage.locator('body.contrast.text-scale-150').count(),1);
-  await accountPage.locator('#logout').click();await accountPage.locator('body.public-site').waitFor();await accountPage.goto(base+'/#login');await accountPage.locator('form[data-action=login]').waitFor();
+  await accountPage.locator('#logout').click();await accountPage.waitForFunction(()=>location.hash==='#home'&&!!document.querySelector('body.public-site .hero'));await accountPage.goto(base+'/#login');await accountPage.locator('form[data-action=login]').waitFor();
   await accountPage.locator('form[data-action=login] [name=email]').fill('other@example.test');await accountPage.locator('form[data-action=login] [name=password]').fill('Password-test-12345');await accountPage.locator('form[data-action=login] button').click();
   await accountPage.getByRole('heading',{name:'Hello, Otra.',exact:true}).waitFor();assert.equal(await accountPage.locator('body.dark-contrast').count(),1);assert.equal(await accountPage.locator('body.text-scale-150').count(),0);assert.equal(await accountPage.locator('html[lang=en]').count(),1);
   await accountPage.close();
