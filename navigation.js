@@ -9,6 +9,7 @@ function getRoleMenus(){
    ['messages',tr('Mensajes','Messages'),'▱'],
    ['profile',tr('Perfil y currículum','Profile & resume'),'◉'],
    ['adjustments',tr('Ajustes privados','Private accommodations'),'☷'],
+   ['preferences',tr('Cómo uso la plataforma','How I use the platform'),'◐'],
    ['reviews',tr('Ayuda y revisión','Help & review'),'♧']
   ],
   company:[
@@ -18,12 +19,14 @@ function getRoleMenus(){
    ['applications',tr('Candidaturas recibidas','Applications received'),'◉'],
    ['messages',tr('Mensajes','Messages'),'▱'],
    ['profile',tr('Perfil de empresa','Company profile'),'☷'],
+   ['preferences',tr('Cómo uso la plataforma','How I use the platform'),'◐'],
    ['reviews',tr('Ayuda','Help'),'♧']
   ],
   reviewer:[
    ['dashboard',tr('Resumen de revisión','Reviewer overview'),'⌂'],
    ['reviews',tr('Solicitudes de revisión','Review requests'),'♧'],
-   ['profile',tr('Mi perfil','My profile'),'◉']
+   ['profile',tr('Mi perfil','My profile'),'◉'],
+   ['preferences',tr('Cómo uso la plataforma','How I use the platform'),'◐']
   ]
  };
 }
@@ -31,7 +34,7 @@ function syncNavigation(){
  const roleMenus=getRoleMenus();
  document.body.classList.toggle('public-site',!me);
  if(me&&!roleMenus[me.role].some(([key])=>key===view)){view='dashboard';history.replaceState(null,'','#dashboard')}
- if(!me&&!['home','jobs','how','company','login','register'].includes(view)){view='login';history.replaceState(null,'','#login')}
+ if(!me&&!['home','jobs','how','company','login','register','preferences'].includes(view)){view='login';history.replaceState(null,'','#login')}
  document.body.classList.toggle('company-workspace',!!me&&view==='company');
  const nav=document.querySelector('aside nav');
  const unread=me&&typeof MessageAlerts!=='undefined'?MessageAlerts.unreadCount(me.id,messages):0;

@@ -13,7 +13,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
   const axe=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
   async function audit(page,role,route){await page.evaluate(axe);const result=await page.evaluate(async()=>window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']}}));report.push({role,route,violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),incomplete:result.incomplete.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))})}
-  const scans=[['public',['home','jobs','how','company','login','register']],['candidate',['dashboard','jobs','profile','adjustments','applications','messages','reviews']],['company',['dashboard','company','publish','applications','messages','profile','reviews']],['reviewer',['dashboard','reviews','profile']]];
+  const scans=[['public',['home','jobs','how','company','login','register','preferences']],['candidate',['dashboard','jobs','profile','adjustments','applications','messages','reviews','preferences']],['company',['dashboard','company','publish','applications','messages','profile','reviews','preferences']],['reviewer',['dashboard','reviews','profile','preferences']]];
   for(const [role,routes] of scans){
    const context=await browser.newContext({viewport:{width:1280,height:900}});const page=await context.newPage();
    if(role!=='public'){const account=users.find(u=>u.role===role);const response=await context.request.post(base+'/api/login',{data:{email:account.email,password:'PruebaPortal2026!'}});assert.equal(response.status(),200)}
@@ -32,16 +32,13 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     }
     for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`Reflujo ${role}/${route} a ${width}px`)}await page.setViewportSize({width:1280,height:900});
    }
-   await page.locator('#access-button').click();
    await page.locator('#pref-theme').selectOption('contrast');
    await page.locator('#pref-scale').selectOption('125');
    for(const box of await page.locator('[data-preference]').all())await box.check();
-   await page.locator('#close-access').click();await page.waitForTimeout(250);
    for(const width of [320,375,768]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`Preferencias ${role} a ${width}px`)}
    await audit(page,role,'all-preferences');
    if(role==='candidate'){
     await page.setViewportSize({width:1280,height:900});
-    await page.locator('#access-button').click();
     await page.locator('#reset-preferences').click();
     for(const preset of ['low-vision','colorblind','deaf','dyslexia','senior']){
      await page.locator(`[data-preset="${preset}"]`).click();await page.waitForTimeout(150);
@@ -50,30 +47,25 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     await page.locator('#reset-preferences').click();await page.waitForTimeout(150);
     for(const theme of ['dark-contrast','warm-theme','colorblind-safe']){
      await page.locator('#pref-theme').selectOption(theme);
-     await page.locator('#close-access').click();await page.waitForTimeout(150);
+     await page.waitForTimeout(150);
      await audit(page,role,'theme-'+theme);
-     await page.locator('#access-button').click();
     }
     await page.locator('#pref-theme').selectOption('default');
     await page.locator('#pref-scale').selectOption('150');
-    await page.locator('#close-access').click();await page.waitForTimeout(150);
+    await page.waitForTimeout(150);
     for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`Escala 150% a ${width}px`)}
     await page.setViewportSize({width:1280,height:900});
     await audit(page,role,'text-scale-150');
-    await page.locator('#access-button').click();
     await page.locator('#open-aac-tool').click();await page.locator('#aac-dialog[open]').waitFor();
     await audit(page,role,'aac-dialog');
     await page.locator('#close-aac').click();
     await page.locator('#open-a11y-help').click();await page.locator('#a11y-help-dialog[open]').waitFor();
     await audit(page,role,'a11y-help-dialog');
     await page.locator('#close-a11y-help').click();
-    await page.locator('#close-access').click();await page.waitForTimeout(220);
     await page.locator('[data-lang="en"]').click();
     await page.waitForFunction(()=>document.documentElement.lang==='en');
     await audit(page,role,'english-mode');
-    await page.locator('#access-button').click();await page.waitForTimeout(220);
-    await audit(page,role,'english-access-widget');
-    await page.locator('#close-access').click();await page.waitForTimeout(220);
+    await audit(page,role,'english-preferences');
     for(const width of [320,375]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`English reflow a ${width}px`)}
     await page.setViewportSize({width:1280,height:900});
     await page.locator('[data-lang="es"]').click();

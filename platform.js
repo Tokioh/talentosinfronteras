@@ -27,7 +27,7 @@ const ADJUSTMENT_GROUPS=[
 const ADJUSTMENT_CATALOG=ADJUSTMENT_GROUPS.flatMap(([,items])=>items);
 const CONDITION_FILTERS=['Todas las vacantes','Horarios flexibles','Comunicación escrita','Documentos accesibles','Inducción accesible','Acceso sin escalones'];
 const normText=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-const VALID_VIEWS=new Set(['home','login','register','how','dashboard','publish','jobs','profile','adjustments','applications','messages','reviews','company']);
+const VALID_VIEWS=new Set(['home','login','register','how','dashboard','publish','jobs','profile','adjustments','applications','messages','reviews','company','preferences']);
 function getTitle(v){
  return ({
   home:tr('Inicio','Home'),
@@ -39,6 +39,7 @@ function getTitle(v){
   jobs:tr('Explorar vacantes','Explore jobs'),
   profile:tr('Mi perfil y currículum','My profile & resume'),
   adjustments:tr('Mis ajustes razonables','My workplace accommodations'),
+  preferences:tr('Cómo uso la plataforma','How I use the platform'),
   applications:tr('Mis postulaciones','My applications'),
   messages:tr('Mensajes','Messages'),
   reviews:tr('Ayuda y revisión humana','Help & human review'),
@@ -225,6 +226,8 @@ async function render(){
  $('#account').innerHTML=me?`<span class="account-name">${esc(me.name)}</span><span class="avatar" aria-label="${esc(roleLabel(me.role))}">${esc(me.name.charAt(0).toUpperCase())}</span><button id="logout" class="secondary">${esc(tr('Salir','Sign out'))}</button>`:`<a class="text" href="#login">${esc(tr('Iniciar sesión','Sign in'))}</a><a class="button-link" href="#register">${esc(tr('Crear cuenta','Create account'))}</a>`;
  if(me)$('#logout').onclick=async()=>{try{if(formDrafts.size&&!(await askConfirm({title:tr('Hay borradores sin guardar','Unsaved drafts'),message:tr('Si cierras sesión ahora, se descartarán los borradores que todavía no has guardado.','If you sign out now, unsaved drafts in this browser will be discarded.'),confirmLabel:tr('Cerrar sesión y descartar','Sign out & discard'),cancelLabel:tr('Seguir editando','Keep editing')})))return;await api('logout','POST',{});clearAllDrafts();me=null;messages=[];history.replaceState(null,'','#home');await navigate();say(tr('Sesión cerrada.','Signed out.'))}catch(e){say(e.message)}};
  document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if(view==='preferences')$('#access-link').setAttribute('aria-current','page');else $('#access-link').removeAttribute('aria-current');
+ if(view==='preferences'){renderPreferencesView();return}
  if(!me){await renderPublic();return}
  try{
   const [jobList,savedList,msgList]=await Promise.all([api('jobs'),api('saved'),me.role!=='reviewer'?api('messages'):Promise.resolve([])]);
@@ -408,7 +411,14 @@ if(!localStorage.getItem('tsb-platform-lang')&&(visual.lang==='en'||visual.lang=
 let activePresetId=typeof visual.preset==='string'&&Object.hasOwn(getAccessPresets(),visual.preset)?visual.preset:'';
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const THEME_CLASSES=['contrast','dark-contrast','warm-theme','colorblind-safe'];
+function renderPreferencesView(){
+ $('#content').innerHTML=heading(tr('A tu manera','Your way'),tr('Cómo uso la plataforma','How I use the platform'),tr('Estas preferencias solo cambian cómo ves y usas este sitio. No se comparten con las empresas ni son ajustes para el puesto de trabajo.','These preferences only change how you see and use this site. They are not shared with employers or workplace accommodations.'))+`
+ <section id="access-panel" aria-labelledby="access-title"><div class="access-inner"><div class="access-heading"><div><h2 id="access-title">${esc(tr('Preferencias de accesibilidad','Accessibility preferences'))}</h2><p id="access-description">${esc(me?tr('Los cambios se guardan en tu cuenta y en este navegador.','Changes are saved to your account and this browser.'):tr('Puedes adaptar la página antes de crear una cuenta. Los cambios se guardan en este navegador.','You can adapt the page before creating an account. Changes are saved in this browser.'))}</p></div></div>
+ <div class="access-body"><h3 id="access-presets-heading" class="access-section-title">${esc(tr('Opciones rápidas','Quick options'))}</h3><div id="access-presets" class="access-presets" role="group" aria-labelledby="access-presets-heading"></div><div id="access-quick-controls" class="access-quick-controls"></div><div id="preference-options" class="access-groups"></div><div class="access-footer"><p>${esc(tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'))}</p><div class="access-footer-actions"><button id="open-aac-tool" class="secondary" type="button">${esc(tr('Comunicador Texto a Voz','Text-to-Speech Communicator'))}</button><button id="open-a11y-help" class="secondary" type="button">${esc(tr('Guía de teclado y glosario','Keyboard guide & glossary'))}</button><button id="reset-preferences" class="secondary" type="button">${esc(tr('Restablecer preferencias','Reset preferences'))}</button></div></div></div></div></section>`;
+ renderAccessibilityWidget();applyPreferences();
+}
 function renderAccessibilityWidget(){
+ if(!$('#access-presets'))return;
  const presets=getAccessPresets();
  $('#access-presets').innerHTML=Object.entries(presets).map(([id,p])=>`<button type="button" class="preset-btn" data-preset="${id}" aria-pressed="${String(activePresetId===id)}"><span class="preset-title">${esc(p.label)}</span><small>${esc(p.desc)}</small></button>`).join('');
  $('#access-quick-controls').innerHTML=`<label class="field"><span>${esc(tr('Tema visual','Visual theme'))}</span><select id="pref-theme"><option value="default">${esc(tr('Predeterminado','Default'))}</option><option value="contrast">${esc(tr('Alto contraste claro','Light high contrast'))}</option><option value="dark-contrast">${esc(tr('Alto contraste oscuro (fotofobia)','Dark high contrast (photophobia)'))}</option><option value="warm-theme">${esc(tr('Fondo cálido / sepia','Warm / sepia background'))}</option><option value="colorblind-safe">${esc(tr('Paleta segura para daltonismo','Colorblind-safe palette'))}</option></select></label><label class="field"><span>${esc(tr('Tamaño de texto','Text size'))}</span><select id="pref-scale"><option value="100">${esc(tr('Normal (100 %)','Normal (100%)'))}</option><option value="125">${esc(tr('Grande (125 %)','Large (125%)'))}</option><option value="150">${esc(tr('Muy grande (150 %)','Extra large (150%)'))}</option></select></label><div class="field"><span>${esc(tr('Lectura en voz alta','Read aloud'))}</span><div class="speech-controls"><button type="button" class="secondary" id="read-page-btn">${esc(tr('Escuchar pantalla','Listen to page'))}</button><button type="button" class="secondary" id="stop-page-speech">${esc(tr('Detener','Stop'))}</button><label class="sr-only" for="speech-rate">${esc(tr('Velocidad de lectura','Reading speed'))}</label><select id="speech-rate" aria-label="${esc(tr('Velocidad de lectura en voz alta','Read-aloud speed'))}"><option value="0.8" ${SpeechTool.rate===0.8?'selected':''}>0.8x</option><option value="1" ${SpeechTool.rate===1?'selected':''}>1x</option><option value="1.25" ${SpeechTool.rate===1.25?'selected':''}>1.25x</option><option value="1.5" ${SpeechTool.rate===1.5?'selected':''}>1.5x</option></select></div></div>`;
@@ -450,6 +460,9 @@ function renderAccessibilityWidget(){
   const label=el.closest('label').querySelector('strong').textContent;
   savePreferences(`${label}: ${el.checked?tr('activado','enabled'):tr('desactivado','disabled')}.`);
  };
+ $('#open-aac-tool').onclick=()=>openAacDialog(null);
+ $('#open-a11y-help').onclick=()=>openA11yHelp();
+ $('#reset-preferences').onclick=()=>{activePresetId='';visual={lang:currentLang};document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
 }
 function applyPreferences(){
  const theme=visual.theme||(visual.contrast?'contrast':'default');
@@ -500,39 +513,6 @@ async function setLanguage(lang){
 }
 document.querySelectorAll('[data-lang]').forEach(btn=>btn.onclick=()=>setLanguage(btn.dataset.lang));
 systemMotion.addEventListener('change',applyPreferences);
-let accessCloseTimer=null;
-function setAccess(open,{restoreFocus=true}={}){
- const panel=$('#access-panel'),btn=$('#access-button');
- if(accessCloseTimer){clearTimeout(accessCloseTimer);accessCloseTimer=null}
- const instant=document.body.classList.contains('reduce-motion')||systemMotion.matches;
- btn.setAttribute('aria-expanded',String(open));
- if(open){
-  panel.classList.remove('is-closing');
-  panel.hidden=false;panel.inert=false;
-  void panel.offsetWidth;
-  panel.classList.add('is-open');
-  $('#access-title').focus();
- }else{
-  panel.classList.remove('is-open');
-  panel.inert=true;
-  if(instant||panel.hidden){panel.classList.remove('is-closing');panel.hidden=true}
-  else{panel.classList.add('is-closing');accessCloseTimer=setTimeout(()=>{panel.hidden=true;panel.classList.remove('is-closing');accessCloseTimer=null},180)}
-  if(restoreFocus)btn.focus();
- }
-}
-$('#access-panel').inert=true;
-$('#access-button').onclick=()=>setAccess($('#access-button').getAttribute('aria-expanded')!=='true');
-$('#close-access').onclick=()=>setAccess(false);
-$('#access-panel').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();setAccess(false)}};
-$('#access-button').onkeydown=e=>{if(e.key==='Escape'&&$('#access-button').getAttribute('aria-expanded')==='true'){e.preventDefault();setAccess(false)}};
-document.addEventListener('click',e=>{
- if($('#access-button').getAttribute('aria-expanded')!=='true')return;
- if(document.querySelector('dialog[open]'))return;
- if(e.target.closest('.access-widget')||e.target.closest('#status')||e.target.closest('dialog'))return;
- setAccess(false,{restoreFocus:false});
-});
-$('#open-aac-tool').onclick=()=>openAacDialog(null);
-$('#open-a11y-help').onclick=()=>openA11yHelp();
 $('#footer-a11y-help').onclick=()=>openA11yHelp();
 $('#back-to-top').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:document.body.classList.contains('reduce-motion')||systemMotion.matches?'auto':'smooth'});$('#content').focus()};
 async function savePreferences(announcement){
@@ -548,8 +528,6 @@ async function savePreferences(announcement){
   :tr('Preferencias aplicadas solo durante esta sesión.','Preferences applied for this session only.');
  say((announcement?announcement+' ':'')+suffix);
 }
-$('#reset-preferences').onclick=()=>{activePresetId='';visual={lang:currentLang};document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed','false'));savePreferences(tr('Preferencias restablecidas.','Preferences reset.'))};
 applyStaticI18n();
-renderAccessibilityWidget();
 applyPreferences();
 Promise.all([api('me'),api('demo-accounts').catch(()=>[])]).then(([user,accounts])=>{me=user;demoAccounts=accounts;syncPreferencesFromAccount();if(!location.hash)view=me?'dashboard':'home';return render()}).catch(e=>say(tr('No se pudo conectar al servidor: ','Could not connect to server: ')+e.message));

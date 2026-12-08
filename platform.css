@@ -102,10 +102,13 @@ body.left-aligned #content :is(p,h1,h2,h3){text-align:start!important}
 .skip-links{position:relative;z-index:120}
 .skip-links .skip:nth-child(2):focus{top:62px}
 
-/* Floating Accessibility Widget (Bottom-Right) */
-html{scroll-padding-bottom:92px}
-footer{padding-bottom:84px}
-#status{left:20px;bottom:20px;transform:none;max-width:min(540px,calc(100vw - 220px));z-index:94}
+/* Preferences are a regular page, reachable before sign-in. */
+#access-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-weight:700;text-align:center}
+#access-link[aria-current=page]{border-color:var(--green);text-decoration:underline}
+#access-panel{border:1px solid #71877d;border-radius:16px;margin-top:24px}
+#access-panel .access-heading{margin-bottom:20px}
+#access-panel .access-body{min-width:0}
+#access-panel .access-footer{flex-wrap:wrap;border-top:1px solid #cddad2;padding-top:18px}
 .access-widget{position:fixed;right:20px;bottom:20px;z-index:95;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:12px;pointer-events:none;max-width:calc(100vw - 24px)}
 .access-widget>*{pointer-events:auto}
 .access-widget #access-button.access-fab{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:11px 18px;border-radius:999px;background:#17614f;color:#fff;border:2px solid #0f4739;font-size:14px;font-weight:700;letter-spacing:.01em;box-shadow:0 12px 30px rgba(23,97,79,.32),0 2px 8px rgba(15,38,32,.16);transition:transform 220ms cubic-bezier(.22,1,.36,1),box-shadow 220ms ease,background-color 180ms ease,border-color 180ms ease}
@@ -299,4 +302,4 @@ body.colorblind-safe .lang-switch .lang-btn{color:#005a9c;background:transparent
 body.colorblind-safe .lang-switch .lang-btn[aria-pressed=true]{background:#005a9c!important;color:#fff!important}
 
 @media(max-width:1100px){.auth-layout{grid-template-columns:1fr}.account-name{max-width:100px}}
-@media(max-width:720px){#account .account-name{display:none}#account .avatar{display:none}.header-actions{flex-wrap:wrap}.auth-layout{gap:16px}.job .job-actions>span{max-width:100%}.conditions-grid,.access-presets,.access-quick-controls{grid-template-columns:1fr}.filters label.filter:has(#condition-select){flex:1 1 100%;width:100%}.access-widget{right:12px;bottom:12px;left:12px;max-width:none}.access-widget #access-panel{width:100%;max-height:74vh;border-radius:16px}.access-widget .access-heading{padding:14px 16px 12px;border-radius:16px 16px 0 0}.access-widget .access-body{padding:14px 16px 18px}#status{left:12px;right:12px;bottom:72px;max-width:none}}
+@media(max-width:720px){#account .account-name{display:none}#account .avatar{display:none}.header-actions{flex-wrap:wrap}.auth-layout{gap:16px}.job .job-actions>span{max-width:100%}.conditions-grid,.access-presets,.access-quick-controls{grid-template-columns:1fr}.filters label.filter:has(#condition-select){flex:1 1 100%;width:100%}#status{left:12px;right:12px;max-width:none}}

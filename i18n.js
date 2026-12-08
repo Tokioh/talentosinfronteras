@@ -61,13 +61,11 @@ function applyStaticI18n(){
  set('.public-nav a[data-view="company"]',tr('Para empresas','For companies'));
  setAttr('.public-nav','aria-label',tr('Navegación pública','Public navigation'));
  setAttr('aside nav','aria-label',tr('Navegación principal','Main navigation'));
- setAttr('.access-widget','aria-label',tr('Herramientas de accesibilidad','Accessibility tools'));
- set('.access-fab-label',tr('Accesibilidad','Accessibility'));
+ set('#access-link',tr('Adaptar la página','Adapt this page'));
  set('.access-kicker',tr('A TU MANERA','YOUR WAY'));
  set('#access-title',tr('Preferencias de accesibilidad','Accessibility preferences'));
  set('#access-description',tr('Elige un perfil rápido o personaliza cada ajuste. Los cambios se guardan en este navegador y, si inicias sesión, en tu cuenta.','Pick a quick preset or customize each setting. Changes are saved in this browser and, when signed in, to your account.'));
- setAttr('#close-access','aria-label',tr('Cerrar preferencias de accesibilidad','Close accessibility preferences'));
- set('#access-presets-heading',tr('Perfiles rápidos por necesidad','Quick profiles by need'));
+ set('#access-presets-heading',tr('Opciones rápidas','Quick options'));
  set('.access-footer>p',tr('También puedes usar el zoom y las herramientas de accesibilidad de tu navegador.','You can also use your browser zoom and built-in accessibility tools.'));
  set('#open-aac-tool',tr('Comunicador Texto a Voz','Text-to-Speech Communicator'));
  set('#open-a11y-help',tr('Guía de teclado y glosario','Keyboard guide & glossary'));
